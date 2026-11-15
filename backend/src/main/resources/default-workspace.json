@@ -1,0 +1,214 @@
+{
+  "id": "demo-workspace",
+  "name": "Automation Studio",
+  "activeFlowId": "flow-getting-started",
+  "version": 1,
+  "updatedAt": 1763212800000,
+  "flows": [
+    {
+      "id": "flow-getting-started",
+      "name": "Getting Started",
+      "nodes": [
+        {
+          "id": "inject-intro",
+          "type": "inject",
+          "name": "Start here",
+          "x": 60,
+          "y": 120,
+          "config": {
+            "payloadType": "string",
+            "payload": "FlowEngine",
+            "topic": "demo",
+            "repeat": 0,
+            "once": false
+          }
+        },
+        {
+          "id": "fn-greeting",
+          "type": "function",
+          "name": "Build greeting",
+          "x": 360,
+          "y": 100,
+          "config": {
+            "code": "// msg is a plain JavaScript object.\n// Return a message, or use node.send(msg) for fan-out.\nconst name = typeof msg.payload === \"string\" ? msg.payload : \"world\";\n\nmsg.topic = \"greeting\";\nmsg.payload = {\n  message: `Hello, ${name}!`,\n  processedAt: new Date().toISOString(),\n  engine: \"FlowEngine\"\n};\n\nnode.status({ fill: \"green\", shape: \"dot\", text: \"enriched\" });\nreturn msg;"
+          }
+        },
+        {
+          "id": "debug-greeting",
+          "type": "debug",
+          "name": "Inspect greeting",
+          "x": 660,
+          "y": 120,
+          "config": {
+            "property": "payload",
+            "format": "auto",
+            "passthrough": true
+          }
+        },
+        {
+          "id": "note-welcome",
+          "type": "comment",
+          "name": "Welcome note",
+          "x": 60,
+          "y": 320,
+          "config": {
+            "text": "Welcome to FlowEngine. Deploy the workspace, then press the play button on the Inject node. Every message that reaches Debug shows up in the panel on the right."
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-intro-fn",
+          "source": "inject-intro",
+          "target": "fn-greeting",
+          "sourcePort": 0,
+          "targetPort": 0
+        },
+        {
+          "id": "e-fn-debug",
+          "source": "fn-greeting",
+          "target": "debug-greeting",
+          "sourcePort": 0,
+          "targetPort": 0
+        }
+      ]
+    },
+    {
+      "id": "flow-http-api",
+      "name": "HTTP Endpoint",
+      "nodes": [
+        {
+          "id": "http-in-hello",
+          "type": "httpIn",
+          "name": "GET /hello",
+          "x": 60,
+          "y": 140,
+          "config": {
+            "method": "GET",
+            "path": "/hello"
+          }
+        },
+        {
+          "id": "template-hello",
+          "type": "template",
+          "name": "Compose response",
+          "x": 360,
+          "y": 120,
+          "config": {
+            "property": "payload",
+            "template": "Hello from FlowEngine!\n\nMethod: {{req.method}}\nPath: {{req.path}}\nName: {{req.query.name}}",
+            "parseJson": false
+          }
+        },
+        {
+          "id": "http-res-hello",
+          "type": "httpResponse",
+          "name": "Reply 200",
+          "x": 660,
+          "y": 140,
+          "config": {
+            "statusCode": 200,
+            "property": "payload",
+            "headers": {
+              "content-type": "text/plain; charset=utf-8"
+            }
+          }
+        },
+        {
+          "id": "note-http",
+          "type": "comment",
+          "name": "Endpoint note",
+          "x": 60,
+          "y": 330,
+          "config": {
+            "text": "After deploying, open /hook/hello?name=Studio in a browser. HTTP In nodes are mounted under /hook and may use :params such as /users/:id."
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-http-template",
+          "source": "http-in-hello",
+          "target": "template-hello",
+          "sourcePort": 0,
+          "targetPort": 0
+        },
+        {
+          "id": "e-template-res",
+          "source": "template-hello",
+          "target": "http-res-hello",
+          "sourcePort": 0,
+          "targetPort": 0
+        }
+      ]
+    },
+    {
+      "id": "flow-plugin-demo",
+      "name": "Plugin Demo",
+      "nodes": [
+        {
+          "id": "inject-plugin",
+          "type": "inject",
+          "name": "Plugin input",
+          "x": 60,
+          "y": 120,
+          "config": {
+            "payloadType": "string",
+            "payload": "plugin power",
+            "topic": "plugin",
+            "repeat": 0,
+            "once": false
+          }
+        },
+        {
+          "id": "uppercase-demo",
+          "type": "uppercase",
+          "name": "Uppercase (JS plugin)",
+          "x": 360,
+          "y": 110,
+          "config": {
+            "property": "payload"
+          }
+        },
+        {
+          "id": "debug-plugin",
+          "type": "debug",
+          "name": "Inspect plugin output",
+          "x": 660,
+          "y": 120,
+          "config": {
+            "property": "payload",
+            "format": "auto",
+            "passthrough": false
+          }
+        },
+        {
+          "id": "note-plugin",
+          "type": "comment",
+          "name": "Plugin note",
+          "x": 60,
+          "y": 320,
+          "config": {
+            "text": "This node is loaded from data/plugins/uppercase.js. Add your own .js file and hit Reload in the Runtime panel to extend the palette without rebuilding the app."
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-plugin-upper",
+          "source": "inject-plugin",
+          "target": "uppercase-demo",
+          "sourcePort": 0,
+          "targetPort": 0
+        },
+        {
+          "id": "e-upper-debug",
+          "source": "uppercase-demo",
+          "target": "debug-plugin",
+          "sourcePort": 0,
+          "targetPort": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,290 @@
+# FlowEngine
+
+FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：React 负责流程画布，Java + Spring Boot 负责运行时、消息调度与 HTTP 服务，JavaScript 函数节点和插件直接运行在 JVM 内的 Rhino 沙箱中，不需要 Node.js 侧车进程。
+
+![FlowEngine Studio](docs/screenshot.png)
+
+## 核心能力
+
+- **可视化编排**：拖拽节点、端口连线、节点/连线选择与删除、缩放、MiniMap、自动适配画布。
+- **多 Flow 工作区**：顶部标签管理多个流程，可新建、重命名、删除、导入和导出。
+- **数据驱动配置**：节点表单由后端 `NodeDefinition` 生成，支持文本、数字、开关、下拉、JSON、代码编辑器，插件新增字段无需改前端。
+- **完整运行时**：部署快照、异步消息分发、连线多路复用、防止环路、延时调度、节点状态与 Debug 实时推送。
+- **JavaScript Function 节点**：`msg`、`node.send/status/warn/error`、`context/flow/global`、`env`，有指令数上限与 Java 类访问隔离。
+- **HTTP 工作流**：`HTTP In` / `HTTP Response` / `HTTP Request`，支持 JSON、表单、query、`:path` 参数和跨域调用。
+- **实时调试**：WebSocket `/ws/events` 推送 debug、日志、运行状态和节点状态；断线自动重连。
+- **可二次开发**：
+  - 将 `.js` 文件放入 `data/plugins`，点击 Reload 即热加载新节点。
+  - Java 类实现 `NodeModule` 并在 Spring 容器中注册。
+  - 也可以把 Java 节点打成 JAR，通过 `META-INF/services` 放入 `data/plugins` 动态加载。
+- **工程化**：`mvn test`（JUnit 5）、TypeScript 严格模式、Vite 生产构建、Maven Wrapper、一键启动脚本。
+- **演示数据**：内置三条示例 Flow，覆盖 Function、HTTP 和 JavaScript 插件。
+
+## 技术栈
+
+| 层 | 技术 |
+| --- | --- |
+| 前端 | React 19、TypeScript、Vite、@xyflow/react、lucide-react |
+| 后端 | Java 21+、Spring Boot 3.5、Spring Web / WebSocket |
+| 脚本 | Mozilla Rhino 1.9（JVM 内嵌 JavaScript） |
+| 存储 | 单个 JSON 工作区文件 `data/workspace.json` |
+| 构建 | Maven Wrapper、npm |
+
+> 本机验证环境：Java 25、Node 24、Windows 11、Microsoft Edge。代码编译目标为 Java 21。
+
+## 快速开始
+
+前置要求：
+
+- Java 21 或更新版本
+- Node.js 20.19+ 与 npm
+- 不需要预先安装 Maven（仓库内包含 `mvnw`）
+
+### 一键构建并启动（Windows）
+
+```bat
+build.cmd
+start.cmd
+```
+
+如果 PowerShell 执行策略允许，也可以直接运行 `.\build.ps1` 和 `.\start.ps1`。
+
+浏览器打开 <http://localhost:8080>。
+
+`build` 会先安装前端依赖并把生产包写入 `backend/src/main/resources/static`，再打包可执行 JAR。`start` 使用 `data/` 作为数据目录并启动 JAR。
+
+### 手动构建
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run build
+
+cd ..\backend
+.\mvnw.cmd -DskipTests package
+
+java -jar target\flowengine-1.0.0.jar --flowengine.data-dir=..\data
+```
+
+Linux / macOS：
+
+```bash
+./build.sh
+./start.sh
+```
+
+### 前端开发模式
+
+后端：
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+前端：
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
+
+访问 <http://127.0.0.1:5173>。Vite 已将 `/api`、`/hook`、`/ws` 代理到 `8080`。
+
+## 使用说明
+
+1. **添加节点**：从左侧 Node palette 点击或拖拽节点到画布。
+2. **连线**：从节点右侧输出端口拖到另一个节点左侧输入端口。
+3. **配置**：单击节点在右侧 Inspector 编辑；双击打开完整编辑器。
+4. **部署**：点击右上角 **Deploy**，后端保存工作区并原子替换运行中的流程。
+5. **触发**：
+   - 点击 Inject 节点右下角的播放按钮；
+   - 或访问 HTTP In 节点生成的 `/hook/...` 地址。
+6. **观察**：右侧 **Debug** 面板会通过 WebSocket 实时显示消息和错误，节点会显示状态颜色。
+
+默认演示 Flow：
+
+- **Getting Started**：Inject → Function → Debug。
+- **HTTP Endpoint**：`GET /hook/hello?name=Studio` → Template → HTTP Response。
+- **Plugin Demo**：Inject → `uppercase`（`data/plugins/uppercase.js`）→ Debug。
+
+快捷键：
+
+| 快捷键 | 功能 |
+| --- | --- |
+| `Ctrl/⌘ + S` | 保存草稿 |
+| `Ctrl/⌘ + Enter` | 部署 |
+| `Delete` / `Backspace` | 删除选中节点或连线 |
+| `Ctrl/⌘ + Z` | 撤销 |
+| `Ctrl/⌘ + Shift + Z` | 重做 |
+| `1` – `9` | 切换 Flow |
+| 双击节点 | 打开完整编辑器 |
+
+## JavaScript Function 节点
+
+函数节点中的代码是同步执行的，返回一个消息，或调用 `node.send()` 主动发送：
+
+```javascript
+const name = typeof msg.payload === "string" ? msg.payload : "world";
+
+msg.topic = "greeting";
+msg.payload = {
+  message: `Hello, ${name}!`,
+  at: new Date().toISOString()
+};
+
+node.status({ fill: "green", shape: "dot", text: "enriched" });
+return msg;
+```
+
+可用 API：
+
+| API | 说明 |
+| --- | --- |
+| `msg` | 当前消息的普通 JavaScript 对象 |
+| `node.send(msg, output?)` | 发送到指定输出端口；`node.send([m1, m2])` 可发送多条 |
+| `node.status({ fill, shape, text })` | 更新画布节点状态 |
+| `node.warn/log/error(message)` | 写入运行时日志与 Debug 面板 |
+| `context.get/set` | 节点实例级持久上下文 |
+| `flow.get/set` | 当前 Flow 内共享 |
+| `global.get/set` | 当前 Runtime 内共享 |
+| `env.get(name)` | 读取后端环境变量 |
+| `console.log/warn/error` | 写入运行时日志 |
+
+JavaScript 由 Rhino 在 JVM 内执行，默认限制 2500 万条指令，并禁止访问 Java 类。它不是完整的 Node.js 运行时：没有 `require`、`fs`、`http`，也没有异步 `setTimeout`；需要等待时请使用 **Delay** 节点，需要发请求时使用 **HTTP Request** 节点。
+
+## HTTP API 与工作流端点
+
+工作流内的 HTTP In 节点挂载在 `/hook` 下：
+
+```bash
+curl "http://localhost:8080/hook/hello?name=Studio"
+```
+
+平台管理 API：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/health` | 健康检查 |
+| GET | `/api/workspace` | 读取工作区 |
+| PUT | `/api/workspace` | 保存草稿 |
+| POST | `/api/workspace/deploy` | 保存并部署 |
+| POST | `/api/flows/{flowId}/nodes/{nodeId}/trigger` | 触发 Inject 等节点 |
+| GET | `/api/runtime/status` | 部署、消息数、错误、端点、客户端 |
+| GET | `/api/runtime/debug?limit=100` | 最近的 Debug 历史 |
+| DELETE | `/api/runtime/debug` | 清空 Debug 历史 |
+| POST | `/api/runtime/stop` | 停止运行时 |
+| GET | `/api/node-types` | 节点定义与插件目录 |
+| GET | `/api/plugins` | 插件列表 |
+| POST | `/api/plugins/reload` | 重新扫描 JS / Java JAR 插件 |
+| POST | `/api/script/validate` | 校验 JavaScript 语法 |
+| WS | `/ws/events` | 实时事件流 |
+
+## 二次开发
+
+详见 [docs/PLUGIN_API.md](docs/PLUGIN_API.md)。
+
+最简单的 JavaScript 插件：
+
+```javascript
+// data/plugins/uppercase.js
+module.exports = {
+  type: "uppercase",
+  name: "Uppercase",
+  category: "Custom",
+  color: "#DB2777",
+  icon: "case-upper",
+  inputs: 1,
+  outputs: 1,
+  defaults: [
+    { name: "property", label: "Property", type: "text", defaultValue: "payload" }
+  ],
+  execute(msg, config, node) {
+    msg.payload = String(msg.payload).toUpperCase();
+    node.status({ fill: "green", text: "upper" });
+    return msg;
+  }
+};
+```
+
+将文件放入 `data/plugins`，在运行时面板点击 **Reload**，新节点会立即出现在调色板中。
+
+Java 节点实现 `dev.flowengine.runtime.NodeModule`，注册为 Spring Bean 后重启即可；也可以打成 JAR 放入 `data/plugins`，通过 `META-INF/services/dev.flowengine.runtime.NodeModule` 被加载。
+
+## 目录结构
+
+```text
+FlowEngine/
+├── backend/                  Spring Boot 运行时与 REST/WS API
+│   ├── src/main/java/dev/flowengine/
+│   │   ├── api/              控制器
+│   │   ├── events/           WebSocket 事件发布
+│   │   ├── js/               Rhino 沙箱与 JS API
+│   │   ├── model/            工作区、节点、定义模型
+│   │   ├── nodes/            12 个内置节点
+│   │   ├── plugins/          JS / Java JAR 插件加载
+│   │   ├── runtime/          部署、调度、消息引擎
+│   │   ├── service/          节点目录、工作区存储
+│   │   └── util/
+│   └── src/test/java/        JUnit 测试
+├── frontend/                 React 可视化编辑器
+│   └── src/components/       画布、调色板、Inspector、Debug、Runtime
+├── data/
+│   ├── workspace.json        运行时工作区（首次启动自动生成）
+│   └── plugins/              JS / JAR 插件目录
+├── docs/
+├── build.ps1 / build.cmd / build.sh
+├── start.ps1 / start.cmd / start.sh
+└── LICENSE / README.md
+```
+
+## 配置
+
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | `8080` | HTTP 端口 |
+| `FLOWENGINE_DATA_DIR` | `./data` | 数据目录 |
+| `FLOWENGINE_AUTO_DEPLOY` | `true` | 启动时是否自动部署上次工作区 |
+| `FLOWENGINE_CORS_ORIGINS` | `*` | API / Hook 允许的来源，逗号分隔 |
+| `FLOWENGINE_HTTP_REQUEST_TIMEOUT_MS` | `15000` | HTTP In 等待 Response 节点的时间 |
+
+示例：
+
+```powershell
+$env:PORT=9090
+$env:FLOWENGINE_DATA_DIR="D:\flow-data"
+java -jar backend\target\flowengine-1.0.0.jar
+```
+
+## 测试
+
+```powershell
+cd backend
+.\mvnw.cmd test
+
+cd ..\frontend
+npm.cmd run typecheck
+npm.cmd run build
+```
+
+测试覆盖：
+
+- Rhino 脚本变换、`node.send`、上下文持久化、插件、死循环熔断、Java 访问隔离。
+- 工作区部署、HTTP In/Response、Debug 事件、JavaScript 插件、未知节点校验、REST API。
+- `PropertyPath` 与 Mustache 模板。
+- Java ServiceLoader 插件 JAR 加载。
+
+## 设计与限制
+
+- 工作区是单文件 JSON，适合本地/单实例；多实例部署需要换成数据库与分布式调度。
+- 消息节点异步执行，不保证跨分支的严格顺序；同一节点内保持顺序。
+- 部署会取消旧部署的 Delay/定时器；进行中的节点可以自然结束，新消息只进入新部署。
+- HTTP In 必须最终到达 HTTP Response 节点，否则请求会在超时后返回 504。
+- JavaScript 是本地可信扩展模型：有指令数限制和 Java 类隔离，但不是操作系统级安全边界。
+- 本项目默认无认证，适合本地/内网使用；对外暴露前请加反向代理认证、HTTPS 与网络访问控制。
+- Java JAR 插件在 Windows 上会持有 `.jar` 文件句柄，替换插件前先停止服务。
+
+## License
+
+MIT。可自由用于学习、内部工具和二次开发。

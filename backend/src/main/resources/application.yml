@@ -1,0 +1,38 @@
+server:
+  port: ${PORT:8080}
+  compression:
+    enabled: true
+    mime-types: application/json,application/javascript,text/css,text/html,text/plain
+
+spring:
+  application:
+    name: flowengine
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 1h
+          cache-public: true
+
+flowengine:
+  data-dir: ${FLOWENGINE_DATA_DIR:./data}
+  runtime:
+    auto-deploy: ${FLOWENGINE_AUTO_DEPLOY:true}
+  script:
+    instruction-limit: 25000000
+    max-source-length: 200000
+  http:
+    request-timeout-ms: ${FLOWENGINE_HTTP_REQUEST_TIMEOUT_MS:15000}
+  cors:
+    allowed-origins: ${FLOWENGINE_CORS_ORIGINS:*}
+
+logging:
+  level:
+    root: INFO
+    dev.flowengine: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{28} - %msg%n"
