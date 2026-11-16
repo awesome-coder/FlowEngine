@@ -72,6 +72,14 @@ export function summarizeNode(node: FlowNodeModel, definition: NodeDefinition | 
       return `${string('delay', '1000')} ms delay`;
     case 'httpRequest':
       return `${string('method', 'GET')} ${truncate(string('url'), 36)}`;
+    case 'mqttIn': {
+      const broker = string('broker', 'tcp://localhost:1883').replace(/^[a-z]+:\/\//i, '');
+      return `${string('topic', 'flowengine/#')} · ${broker}`;
+    }
+    case 'mqttOut': {
+      const broker = string('broker', 'tcp://localhost:1883').replace(/^[a-z]+:\/\//i, '');
+      return `${string('topic') || 'msg.topic'} → ${broker}`;
+    }
     case 'comment':
       return truncate(string('text'), 140);
     default:

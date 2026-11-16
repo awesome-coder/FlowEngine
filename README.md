@@ -1,6 +1,6 @@
 # FlowEngine
 
-FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：React 负责流程画布，Java + Spring Boot 负责运行时、消息调度与 HTTP 服务，JavaScript 函数节点和插件直接运行在 JVM 内的 Rhino 沙箱中，不需要 Node.js 侧车进程。
+FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：React 负责流程画布，Java + Spring Boot 负责运行时、消息调度与 HTTP / MQTT 服务，JavaScript 函数节点和插件直接运行在 JVM 内的 Rhino 沙箱中，不需要 Node.js 侧车进程。
 
 ![FlowEngine Studio](docs/screenshot.png)
 
@@ -12,6 +12,8 @@ FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：React 负�
 - **完整运行时**：部署快照、异步消息分发、连线多路复用、防止环路、延时调度、节点状态与 Debug 实时推送。
 - **JavaScript Function 节点**：`msg`、`node.send/status/warn/error`、`context/flow/global`、`env`，有指令数上限与 Java 类访问隔离。
 - **HTTP 工作流**：`HTTP In` / `HTTP Response` / `HTTP Request`，支持 JSON、表单、query、`:path` 参数和跨域调用。
+- **MQTT 节点**：`MQTT In` / `MQTT Out`，支持 tcp/ssl/ws/wss、QoS 0/1/2、retain、认证、JSON 自动解析和自动重连。
+- **SQLite 持久化**：工作区、Flow、节点与连线规范化写入 SQLite，保存事务化，旧版 `workspace.json` 自动迁移。
 - **实时调试**：WebSocket `/ws/events` 推送 debug、日志、运行状态和节点状态；断线自动重连。
 - **可二次开发**：
   - 将 `.js` 文件放入 `data/plugins`，点击 Reload 即热加载新节点。
@@ -27,7 +29,8 @@ FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：React 负�
 | 前端 | React 19、TypeScript、Vite、@xyflow/react、lucide-react |
 | 后端 | Java 21+、Spring Boot 3.5、Spring Web / WebSocket |
 | 脚本 | Mozilla Rhino 1.9（JVM 内嵌 JavaScript） |
-| 存储 | 单个 JSON 工作区文件 `data/workspace.json` |
+| MQTT | Eclipse Paho MQTT v3（MQTT 3.1.1） |
+| 存储 | SQLite（`data/flowengine.db`，sqlite-jdbc + WAL） |
 | 构建 | Maven Wrapper、npm |
 
 > 本机验证环境：Java 25、Node 24、Windows 11、Microsoft Edge。代码编译目标为 Java 21。
@@ -162,6 +165,13 @@ JavaScript 由 Rhino 在 JVM 内执行，默认限制 2500 万条指令，并禁
 curl "http://localhost:8080/hook/hello?name=Studio"
 ```
 
+MQTT 节点在部署时建立连接。MQTT In 订阅成功后会把消息注入流程；MQTT Out 在每条消息到达时发布。详见 [docs/MQTT.md](docs/MQTT.md)。
+
+```text
+sensors/+/temperature ──► MQTT In ──► Function ──► Debug
+HTTP In /ingest ──► Change ──► MQTT Out (flowengine/out)
+```
+
 平台管理 API：
 
 | 方法 | 路径 | 说明 |
@@ -222,16 +232,18 @@ FlowEngine/
 │   │   ├── events/           WebSocket 事件发布
 │   │   ├── js/               Rhino 沙箱与 JS API
 │   │   ├── model/            工作区、节点、定义模型
-│   │   ├── nodes/            12 个内置节点
+│   │   ├── nodes/            14 个内置节点（含 MQTT In/Out）
+│   │   ├── mqtt/             MQTT 客户端、连接生命周期、订阅
 │   │   ├── plugins/          JS / Java JAR 插件加载
 │   │   ├── runtime/          部署、调度、消息引擎
-│   │   ├── service/          节点目录、工作区存储
+│   │   ├── service/          节点目录、SQLite 工作区存储
 │   │   └── util/
 │   └── src/test/java/        JUnit 测试
 ├── frontend/                 React 可视化编辑器
 │   └── src/components/       画布、调色板、Inspector、Debug、Runtime
 ├── data/
-│   ├── workspace.json        运行时工作区（首次启动自动生成）
+│   ├── flowengine.db         SQLite 数据库（首次启动自动创建）
+│   ├── workspace.json        旧版 JSON（存在时自动迁移并归档）
 │   └── plugins/              JS / JAR 插件目录
 ├── docs/
 ├── build.ps1 / build.cmd / build.sh
@@ -245,9 +257,12 @@ FlowEngine/
 | --- | --- | --- |
 | `PORT` | `8080` | HTTP 端口 |
 | `FLOWENGINE_DATA_DIR` | `./data` | 数据目录 |
+| `FLOWENGINE_DB_PATH` | 空 | 自定义 SQLite 文件；空则使用 `<data-dir>/flowengine.db` |
 | `FLOWENGINE_AUTO_DEPLOY` | `true` | 启动时是否自动部署上次工作区 |
 | `FLOWENGINE_CORS_ORIGINS` | `*` | API / Hook 允许的来源，逗号分隔 |
 | `FLOWENGINE_HTTP_REQUEST_TIMEOUT_MS` | `15000` | HTTP In 等待 Response 节点的时间 |
+| `FLOWENGINE_MQTT_CONNECT_TIMEOUT_MS` | `5000` | MQTT 初始连接超时 |
+| `FLOWENGINE_MQTT_KEEPALIVE_SECONDS` | `60` | MQTT keep-alive 秒数 |
 
 示例：
 
@@ -272,12 +287,17 @@ npm.cmd run build
 
 - Rhino 脚本变换、`node.send`、上下文持久化、插件、死循环熔断、Java 访问隔离。
 - 工作区部署、HTTP In/Response、Debug 事件、JavaScript 插件、未知节点校验、REST API。
+- SQLite 建表、事务保存、重新加载、旧 JSON 迁移和自定义数据库路径。
+- MQTT 配置校验、内置 Moquette broker 的订阅/发布、JSON payload 解析。
 - `PropertyPath` 与 Mustache 模板。
 - Java ServiceLoader 插件 JAR 加载。
 
 ## 设计与限制
 
-- 工作区是单文件 JSON，适合本地/单实例；多实例部署需要换成数据库与分布式调度。
+- 工作区存储在单个 SQLite 文件中，适合本地/单实例；多实例部署需要共享数据库和分布式调度。
+- SQLite 已启用 WAL 与事务写入；数据库文件默认是 `data/flowengine.db`。
+- MQTT In 在部署时异步连接 broker；broker 不可达时节点变红并在 Debug 面板显示错误，修复后重新 Deploy 即可重连。
+- MQTT Out 使用独立客户端，首次发布时建立连接；重新部署/停止 Runtime 会关闭旧客户端。
 - 消息节点异步执行，不保证跨分支的严格顺序；同一节点内保持顺序。
 - 部署会取消旧部署的 Delay/定时器；进行中的节点可以自然结束，新消息只进入新部署。
 - HTTP In 必须最终到达 HTTP Response 节点，否则请求会在超时后返回 504。

@@ -4,7 +4,6 @@ import {
   Copy,
   Database,
   ExternalLink,
-  FileJson,
   GitBranch,
   Info,
   Link2,
@@ -383,10 +382,10 @@ function FlowInspector({
         <span>Workspace</span>
       </div>
       <div className="inspector-file-card">
-        <FileJson size={17} />
+        <Database size={17} />
         <div>
-          <strong>Single JSON document</strong>
-          <span>Flows persist to data/workspace.json and remain diff-friendly.</span>
+          <strong>SQLite storage</strong>
+          <span>Flows are saved transactionally in data/flowengine.db.</span>
         </div>
       </div>
 

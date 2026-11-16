@@ -10,7 +10,14 @@ backend/src/main/resources/static/
 # ---- Runtime data ----
 data/workspace.json
 data/workspace.json.tmp
+data/workspace.json.migrated
 data/workspace.corrupt-*.json
+data/flowengine.db
+data/flowengine.db-wal
+data/flowengine.db-shm
+data/*.db
+data/*.db-wal
+data/*.db-shm
 data/plugins/*.jar
 !data/plugins/.gitkeep
 *.log

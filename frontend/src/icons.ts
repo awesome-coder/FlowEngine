@@ -5,12 +5,14 @@ import {
   Bug,
   CaseUpper,
   Clock3,
+  CloudUpload,
   Code2,
   FileCode2,
   GitBranch,
   Globe2,
   MessageSquareText,
   Puzzle,
+  RadioTower,
   Reply,
   Send,
   SlidersHorizontal,
@@ -50,6 +52,8 @@ const ICONS: Record<string, LucideIcon> = {
   'arrow-down-up': ArrowDownUp,
   type: Type,
   'alert-triangle': TriangleAlert,
+  'radio-tower': RadioTower,
+  'cloud-upload': CloudUpload,
 };
 
 export function iconFor(name: string | undefined): LucideIcon {

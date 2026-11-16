@@ -18,7 +18,7 @@
 │                                                                  │
 │  Controllers ──► FlowRuntime ──► NodeRegistry ──► NodeModule      │
 │       │              │                 │                │        │
-│       │              │                 ├── 12 built-in  │        │
+│       │              │                 ├── 14 built-in  │        │
 │       │              │                 ├── JS plugins   │        │
 │       │              │                 └── JAR plugins  │        │
 │       │              │                                          │
@@ -27,7 +27,8 @@
 │       │              ├── ScheduledExecutor (delay / inject)     │
 │       │              └── HTTP exchange registry                 │
 │       │                                                         │
-│  WorkspaceStore ──► data/workspace.json                         │
+│  WorkspaceStore ──► SQLite (data/flowengine.db)                 │
+│  MqttService ──► Paho clients (MQTT In / MQTT Out)              │
 │  RuntimeEventPublisher ──► WebSocket sessions / debug history   │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -41,10 +42,11 @@
 | `events` | WebSocket 会话管理、事件发布、Debug 历史 |
 | `js` | Rhino 沙箱、JavaScript API bridge、脚本异常 |
 | `model` | Workspace / Flow / FlowNode / FlowEdge / NodeDefinition / NodeStatus |
-| `nodes` | 12 个内置节点实现 |
+| `mqtt` | Paho 客户端池、订阅生命周期、MQTT 配置解析 |
+| `nodes` | 14 个内置节点实现 |
 | `plugins` | JavaScript 文件插件、Java JAR ServiceLoader |
-| `runtime` | 部署快照、消息分发、HTTP exchange、上下文、定时器 |
-| `service` | 节点注册表、工作区 JSON 持久化 |
+| `runtime` | 部署快照、消息分发、HTTP exchange、MQTT 调度、上下文、定时器 |
+| `service` | 节点注册表、SQLite 工作区存储 |
 | `util` | 属性路径、模板渲染、配置读取 |
 
 ## 部署生命周期
@@ -60,8 +62,8 @@
    - `FlowPlan` 按 flow 保存节点索引、出边索引和上下文；
    - 收集 HTTP 路由；
    - 记录警告。
-5. 旧部署 `active=false`，取消其 Delay / Inject 定时器；新部署原子替换。
-6. 启动 Inject 的 interval/once 定时器，发布 `runtime`/`deploy` 事件。
+5. 旧部署 `active=false`，取消其 Delay / Inject 定时器，关闭旧 MQTT 客户端；新部署原子替换。
+6. 启动 Inject 的 interval/once 定时器，异步连接 MQTT In，发布 `runtime`/`deploy` 事件。
 7. 新消息只进入新部署；旧部署已开始执行的节点可自然结束。
 
 如果构建阶段校验失败，抛出 `DeploymentException`，旧部署继续运行，API 返回 400 与错误列表。
@@ -69,7 +71,7 @@
 ## 消息执行
 
 ```text
-Inject / HTTP In / Timer
+Inject / HTTP In / MQTT In / Timer
         │
         ▼
 FlowMessage(data, httpExchange, traceId, hops)
@@ -134,11 +136,24 @@ RuntimeContext.executeNode
 3. 读取 `NodeDefinition`，检查 type 冲突；
 4. 保留 classloader 引用，运行期间不能关闭。
 
+## MQTT
+
+- `MqttSettings` 从节点配置解析 broker URL、topic、QoS、retain、认证和 JSON 解析开关。
+- 部署时 `FlowRuntime` 扫描 `mqttIn` 节点，构造 `MqttInSpec` 列表并调用 `MqttService.activate`。
+- 每个 MQTT In 节点使用独立 Paho 客户端，在虚拟线程中异步连接并订阅，避免 broker 不可达时阻塞部署。
+- 订阅成功/失败/重连通过 `RuntimeEventPublisher` 更新节点状态并写入 Debug。
+- MQTT Out 在首次收到消息时懒加载发布客户端；topic 支持 `{{msg.path}}` 模板，空白时回退到 `msg.topic`。
+- 消息解析：MQTT In 默认尝试 JSON 解析，失败则保留字符串；写入 `payload/topic/qos/retain/mqtt`。
+- 重新部署或停止 Runtime 会关闭当前部署的全部 MQTT 客户端。
+
 ## 持久化
 
-- `WorkspaceStore` 读写单个 JSON 文件，使用临时文件 + 原子移动。
-- 损坏文件会备份为 `workspace.corrupt-<timestamp>.json` 并回退到 classpath 默认演示工作区。
-- 数据目录包含 `workspace.json` 与 `plugins/`。
+- `WorkspaceStore` 使用 `sqlite-jdbc`，数据库默认 `data/flowengine.db`。
+- 表结构：`workspaces`、`flows`、`nodes`、`edges`；节点配置以 JSON 列保存。
+- 保存时在单个事务内 upsert 工作区、替换该工作区的 flows/nodes/edges。
+- 启用 `PRAGMA journal_mode=WAL`、`foreign_keys=ON`、`busy_timeout=5000`。
+- 首次启动若数据库为空，会读取 `data/workspace.json` 并导入，成功后归档为 `workspace.json.migrated`。
+- 数据目录包含 `flowengine.db`、`plugins/` 和（迁移时）旧 JSON 备份。
 - 工作区保存失败会让 API 返回 500，前端保留未保存状态。
 
 ## 前端状态
@@ -155,6 +170,7 @@ RuntimeContext.executeNode
 1. `NodeModule` / `NodeDefinition`：新增节点类型。
 2. `ScriptHost`：自定义 JavaScript API 暴露面。
 3. `FlowRuntime`：替换 Worker 调度、加入持久化队列。
-4. `WorkspaceStore`：替换为数据库。
+4. `WorkspaceStore`：替换为 PostgreSQL/MySQL，或增加多工作区 API。
 5. `RuntimeEventPublisher`：替换为 SSE/Redis PubSub。
-6. 前端 `NodeConfigForm`：新增字段类型或自定义节点 UI。
+6. `MqttService`：替换为共享客户端池、连接重试策略或 MQTT 5。
+7. 前端 `NodeConfigForm`：新增字段类型或自定义节点 UI。

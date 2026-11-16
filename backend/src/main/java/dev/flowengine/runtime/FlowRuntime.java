@@ -9,6 +9,9 @@ import dev.flowengine.model.FlowNode;
 import dev.flowengine.model.NodeDefinition;
 import dev.flowengine.model.NodeStatus;
 import dev.flowengine.model.Workspace;
+import dev.flowengine.mqtt.MqttInSpec;
+import dev.flowengine.mqtt.MqttService;
+import dev.flowengine.mqtt.MqttSettings;
 import dev.flowengine.service.NodeRegistry;
 import dev.flowengine.service.WorkspaceStore;
 import dev.flowengine.util.NodeConfig;
@@ -54,6 +57,7 @@ public class FlowRuntime {
     private final NodeRegistry registry;
     private final WorkspaceStore store;
     private final RuntimeEventPublisher events;
+    private final MqttService mqttService;
     private final ObjectMapper mapper;
     private final long httpTimeoutMs;
     private final boolean autoDeploy;
@@ -79,12 +83,14 @@ public class FlowRuntime {
     public FlowRuntime(NodeRegistry registry,
                        WorkspaceStore store,
                        RuntimeEventPublisher events,
+                       MqttService mqttService,
                        ObjectMapper mapper,
                        @Value("${flowengine.http.request-timeout-ms:15000}") long httpTimeoutMs,
                        @Value("${flowengine.runtime.auto-deploy:true}") boolean autoDeploy) {
         this.registry = registry;
         this.store = store;
         this.events = events;
+        this.mqttService = mqttService;
         this.mapper = mapper;
         this.httpTimeoutMs = httpTimeoutMs;
         this.autoDeploy = autoDeploy;
@@ -116,10 +122,12 @@ public class FlowRuntime {
             if (previous != null) {
                 previous.active.set(false);
                 cancelTimers(previous);
+                mqttService.deactivate(previous.id);
             }
             deployment = next;
             deployments.incrementAndGet();
             startInjectTimers(next);
+            mqttService.activate(next.id, prepared.mqttSpecs(), this::deliverMqtt);
             if (previous != null) {
                 events.runtime("deploying", "Redeployed " + next.flows.size() + " flow(s)",
                         Map.of("deploymentId", next.id, "nodes", next.nodeCount));
@@ -142,6 +150,7 @@ public class FlowRuntime {
             cancelTimers(current);
             deployment = null;
         }
+        mqttService.deactivate(current.id);
         events.runtime("stopped", "Runtime stopped", Map.of("deploymentId", current.id));
         log.info("Runtime stopped (deployment {})", current.id);
     }
@@ -156,6 +165,17 @@ public class FlowRuntime {
         FlowMessage message = new FlowMessage(new LinkedHashMap<>(), null, traceId(), 0);
         dispatch(current, plan, node, message);
         return true;
+    }
+
+    private void deliverMqtt(long deploymentId, String flowId, String nodeId, Map<String, Object> data) {
+        Deployment current = deployment;
+        if (current == null || current.id != deploymentId || !current.isActive()) return;
+        FlowPlan plan = current.flows.get(flowId);
+        if (plan == null) return;
+        FlowNode node = plan.nodes.get(nodeId);
+        if (node == null || node.isDisabled()) return;
+        FlowMessage message = new FlowMessage(data, null, traceId(), 0);
+        dispatch(current, plan, node, message);
     }
 
     /**
@@ -399,6 +419,7 @@ public class FlowRuntime {
         Map<String, FlowPlan> plans = new LinkedHashMap<>();
         List<HookRoute> routes = new ArrayList<>();
         List<EndpointInfo> endpoints = new ArrayList<>();
+        List<MqttInSpec> mqttSpecs = new ArrayList<>();
         Map<String, String> routeKeys = new LinkedHashMap<>();
         int nodeCount = 0;
 
@@ -428,6 +449,20 @@ public class FlowRuntime {
                 }
                 registry.applyDefaults(node);
                 nodeCount++;
+                if (!node.isDisabled() && "mqttIn".equals(node.getType())) {
+                    try {
+                        mqttSpecs.add(MqttInSpec.from(flow.getId(), flow.getName(), node));
+                    } catch (IllegalArgumentException e) {
+                        errors.add(flow.getName() + " / " + node.getName() + ": " + e.getMessage());
+                    }
+                }
+                if (!node.isDisabled() && "mqttOut".equals(node.getType())) {
+                    try {
+                        MqttSettings.forOut(node);
+                    } catch (IllegalArgumentException e) {
+                        errors.add(flow.getName() + " / " + node.getName() + ": " + e.getMessage());
+                    }
+                }
                 if ("httpIn".equals(node.getType()) && !node.isDisabled()) {
                     String method = NodeConfig.string(node, "method", "GET").toUpperCase();
                     String path = HookRoute.normalize(NodeConfig.string(node, "path", "/"));
@@ -473,7 +508,7 @@ public class FlowRuntime {
         }
         long id = deploymentSequence.incrementAndGet();
         Deployment deployment = new Deployment(id, plans, List.copyOf(routes), nodeCount, List.copyOf(warnings));
-        return new Prepared(deployment, List.copyOf(endpoints));
+        return new Prepared(deployment, List.copyOf(endpoints), List.copyOf(mqttSpecs));
     }
 
     private List<EndpointInfo> endpointList(Deployment current) {
@@ -612,6 +647,6 @@ public class FlowRuntime {
         scheduler.shutdownNow();
     }
 
-    private record Prepared(Deployment deployment, List<EndpointInfo> endpoints) {
+    private record Prepared(Deployment deployment, List<EndpointInfo> endpoints, List<MqttInSpec> mqttSpecs) {
     }
 }
