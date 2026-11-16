@@ -34,6 +34,7 @@ public final class NodeScriptHost implements ScriptHost {
 
     @Override
     public void send(Map<String, Object> msg, int output) {
+        if (outputCount == 0) return;
         if (output < 0 || output >= outputCount) {
             throw new IllegalArgumentException("Output " + output + " does not exist on this node");
         }

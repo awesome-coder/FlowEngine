@@ -18,6 +18,15 @@ public interface NodeExecutionContext {
 
     int deploymentGeneration();
 
+    /** Input port index that delivered the current message (0 when not routed). */
+    int inputPort();
+
+    /** Effective input port count after node-level overrides. */
+    int inputCount();
+
+    /** Effective output port count after node-level overrides. */
+    int outputCount();
+
     Map<String, Object> config();
 
     /** Send a message on output port 0. */

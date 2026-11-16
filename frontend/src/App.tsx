@@ -18,7 +18,7 @@ import type {
   WsState,
 } from './types';
 import { useRuntimeSocket } from './useRuntimeSocket';
-import { deepClone, defaultConfig, isTextTarget, uid } from './utils';
+import { deepClone, defaultConfig, effectiveInputs, effectiveOutputs, isTextTarget, uid } from './utils';
 import { Header } from './components/Header';
 import { FlowTabs } from './components/FlowTabs';
 import { Palette } from './components/Palette';
@@ -523,17 +523,31 @@ export default function App() {
   );
 
   const connect = useCallback(
-    (connection: { source: string | null; target: string | null; sourceHandle?: string | null }) => {
+    (connection: {
+      source: string | null;
+      target: string | null;
+      sourceHandle?: string | null;
+      targetHandle?: string | null;
+    }) => {
       if (!connection.source || !connection.target || connection.source === connection.target) return;
       const sourcePort = Number(connection.sourceHandle?.replace('out-', '') ?? 0);
-      if (Number.isNaN(sourcePort)) return;
+      const targetPort = Number(connection.targetHandle?.replace('in-', '') ?? 0);
+      if (Number.isNaN(sourcePort) || Number.isNaN(targetPort)) return;
+      const sourceNode = activeFlow?.nodes.find((node) => node.id === connection.source);
+      const targetNode = activeFlow?.nodes.find((node) => node.id === connection.target);
+      const sourceDefinition = sourceNode ? definitions[sourceNode.type] : undefined;
+      const targetDefinition = targetNode ? definitions[targetNode.type] : undefined;
+      if (!sourceNode || !targetNode || !sourceDefinition || !targetDefinition) return;
+      if (sourcePort < 0 || sourcePort >= effectiveOutputs(sourceNode, sourceDefinition)) return;
+      if (targetPort < 0 || targetPort >= effectiveInputs(targetNode, targetDefinition)) return;
       updateActiveFlow(
         (flow) => {
           const exists = flow.edges.some(
             (edge) =>
               edge.source === connection.source &&
               edge.target === connection.target &&
-              edge.sourcePort === sourcePort,
+              edge.sourcePort === sourcePort &&
+              edge.targetPort === targetPort,
           );
           if (exists) return flow;
           return {
@@ -545,7 +559,7 @@ export default function App() {
                 source: connection.source!,
                 target: connection.target!,
                 sourcePort,
-                targetPort: 0,
+                targetPort,
               },
             ],
           };
@@ -553,7 +567,28 @@ export default function App() {
         { record: true },
       );
     },
-    [updateActiveFlow],
+    [activeFlow, definitions, updateActiveFlow],
+  );
+
+  const changePorts = useCallback(
+    (inputCount: number, outputCount: number) => {
+      if (!selectedNodeId) return;
+      updateActiveFlow(
+        (flow) => ({
+          ...flow,
+          nodes: flow.nodes.map((node) =>
+            node.id === selectedNodeId ? { ...node, inputCount, outputCount } : node,
+          ),
+          edges: flow.edges.filter((edge) => {
+            if (edge.source === selectedNodeId && edge.sourcePort >= outputCount) return false;
+            if (edge.target === selectedNodeId && edge.targetPort >= inputCount) return false;
+            return true;
+          }),
+        }),
+        { record: true },
+      );
+    },
+    [selectedNodeId, updateActiveFlow],
   );
 
   const duplicateNode = useCallback(() => {
@@ -935,6 +970,7 @@ export default function App() {
                 endpoints={snapshot?.endpointList ?? []}
                 onChangeNode={onChangeNode}
                 onChangeConfig={onChangeConfig}
+                onChangePorts={changePorts}
                 onDeleteNode={() => selectedNodeId && deleteNode(selectedNodeId)}
                 onDuplicateNode={duplicateNode}
                 onOpenNodeSettings={() => selectedNodeId && setModal({ kind: 'node', nodeId: selectedNodeId })}
@@ -1017,6 +1053,7 @@ export default function App() {
               { record: true },
             );
           }}
+          onChangePorts={changePorts}
           onDelete={() => deleteNode(settingsNode.id)}
           onDuplicate={duplicateNode}
           onTrigger={() => void triggerNode(settingsNode.id)}

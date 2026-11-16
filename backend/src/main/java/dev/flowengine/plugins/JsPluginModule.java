@@ -34,7 +34,7 @@ public final class JsPluginModule implements NodeModule {
 
     @Override
     public void execute(NodeExecutionContext ctx, FlowNode node, Map<String, Object> msg) {
-        NodeScriptHost host = new NodeScriptHost(ctx, node, type, definition.outputs());
+        NodeScriptHost host = new NodeScriptHost(ctx, node, type, ctx.outputCount());
         Object returned = engine.executePlugin(source, type, msg, node.getConfig(), host);
         engine.dispatchReturn(returned, host);
     }

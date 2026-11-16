@@ -94,6 +94,16 @@ RuntimeContext.executeNode
 - 每个 Node 有独立的 `NodeContext`，Flow 有 `flowContext`，Runtime 有全局 `globalContext`；都在 `ConcurrentHashMap` 中。
 - Delay / interval 使用 `ScheduledExecutorService`，`ScheduledFuture` 挂在当前部署上，重新部署时取消。
 
+## 端口数量
+
+- `NodeDefinition.inputs/outputs` 是默认端口数，`maxInputs/maxOutputs` 是上限（默认各 8；默认值为 0 的方向固定为 0）。
+- `FlowNode.inputCount/outputCount` 是可选的节点级覆盖；为空时使用定义默认值。
+- 后端 `FlowRuntime` 在所有关键路径使用 effective count：部署校验、边端口校验、`RuntimeContext` 的发送校验、Function/JS 插件的 `node.send` 端口上限。
+- 前端 `PortConfigurator` 提供步进器和数字输入，修改时自动删除超出范围的边；画布按 effective count 渲染输入/输出 Handle。
+- 多输入节点会把来自任意输入端口的上游消息都执行同一个节点；多输出节点只有实际调用 `ctx.send(msg, index)` 的输出才会发出消息。
+- Function 节点在 effective input count > 1 且 mode 为 `auto/combine` 时，按输入端口积累消息；集齐后以端口索引顺序生成 `msg.inputs`、`msg.payload`、`msg.topics` 数组，只执行一次脚本。未集齐时在 `combineTimeout` 后以 null 槽位和 `msg.incomplete=true` 执行。输入端口通过 `FlowMessage.inputPort` 传递。
+- 端口数量写入 SQLite 的 `nodes.input_count` / `nodes.output_count`。
+
 ## HTTP In / Response
 
 - `HookController` 捕获 `/hook/**` 所有方法。

@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import {
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';import {
   Background,
   BackgroundVariant,
   Handle,
@@ -9,6 +8,7 @@ import {
   ReactFlow,
   getBezierPath,
   useReactFlow,
+  useUpdateNodeInternals,
   type Connection,
   type Edge,
   type EdgeChange,
@@ -33,7 +33,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import type { FlowEdgeModel, FlowModel, FlowNodeModel, NodeDefinition, NodeStatus } from '../types';
-import { cn, nodeStatusColor, summarizeNode } from '../utils';
+import { cn, effectiveInputs, effectiveOutputs, nodeStatusColor, summarizeNode } from '../utils';
 import { iconFor } from '../icons';
 
 export interface FlowNodeData extends Record<string, unknown> {
@@ -97,10 +97,12 @@ export function Canvas({
   onTrigger,
 }: CanvasProps) {
   const { fitView, zoomIn, zoomOut, screenToFlowPosition, getViewport } = useReactFlow();
+  const updateNodeInternals = useUpdateNodeInternals();
   const [dropActive, setDropActive] = useState(false);
   const [viewportZoom, setViewportZoom] = useState(1);
   const [nodeSizes, setNodeSizes] = useState<Record<string, { width: number; height: number }>>({});
   const previousFlow = useRef<string | null>(null);
+  const previousPortSignature = useRef('');
 
   const nodes = useMemo<StudioNode[]>(
     () =>
@@ -144,7 +146,7 @@ export function Canvas({
         source: model.source,
         target: model.target,
         sourceHandle: `out-${model.sourcePort}`,
-        targetHandle: 'in',
+        targetHandle: `in-${model.targetPort}`,
         type: 'flowEdge',
         selected: model.id === selectedEdgeId,
         data: {
@@ -165,6 +167,38 @@ export function Canvas({
     }, 40);
     return () => window.clearTimeout(timer);
   }, [flow.id, fitView, getViewport]);
+
+  const portSignature = useMemo(
+    () =>
+      flow.nodes
+        .map((node) => {
+          const definition = definitions[node.type];
+          return `${node.id}:${effectiveInputs(node, definition)}:${effectiveOutputs(node, definition)}`;
+        })
+        .join('|'),
+    [flow.nodes, definitions],
+  );
+
+  useEffect(() => {
+    if (previousPortSignature.current === portSignature) return;
+    previousPortSignature.current = portSignature;
+    const update = () => {
+      flow.nodes.forEach((node) => updateNodeInternals(node.id));
+    };
+    const frame = window.requestAnimationFrame(update);
+    const delayed = window.setTimeout(update, 180);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(delayed);
+    };
+  }, [portSignature, flow.nodes, updateNodeInternals]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      flow.nodes.forEach((node) => updateNodeInternals(node.id));
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [selectedNodeId, updateNodeInternals]);
 
   const handleNodesChange = useCallback(
     (changes: NodeChange<StudioNode>[]) => {
@@ -379,7 +413,8 @@ function FlowNodeCard({ data, selected }: NodeProps<StudioNode>) {
   const accent = definition.color;
   const isComment = model.type === 'comment';
   const summary = summarizeNode(model, definition);
-  const outputs = definition.outputs ?? 0;
+  const inputs = effectiveInputs(model, definition);
+  const outputs = effectiveOutputs(model, definition);
 
   if (isComment) {
     return (
@@ -458,11 +493,29 @@ function FlowNodeCard({ data, selected }: NodeProps<StudioNode>) {
         ) : null}
       </div>
 
-      {definition.inputs > 0 ? <Handle type="target" position={Position.Left} id="in" className="flow-handle flow-handle-in" /> : null}
+      {Array.from({ length: inputs }, (_, index) => {
+        const top = inputs === 1 ? '50%' : `${((index + 1) / (inputs + 1)) * 100}%`;
+        return (
+          <div key={`in-${index}`}>
+            <Handle
+              type="target"
+              position={Position.Left}
+              id={`in-${index}`}
+              className="flow-handle flow-handle-in"
+              style={{ top }}
+            />
+            {inputs > 1 ? (
+              <span className="flow-port-label flow-port-label-in" style={{ top }}>
+                {index + 1}
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
 
       {Array.from({ length: outputs }, (_, index) => {
         const top = outputs === 1 ? '50%' : `${((index + 1) / (outputs + 1)) * 100}%`;
-        const label = definition.outputLabels?.[index];
+        const label = definition.outputLabels?.[index] ?? String(index + 1);
         return (
           <div key={index}>
             <Handle
@@ -472,7 +525,7 @@ function FlowNodeCard({ data, selected }: NodeProps<StudioNode>) {
               className="flow-handle flow-handle-out"
               style={{ top }}
             />
-            {outputs > 1 && label ? (
+            {outputs > 1 ? (
               <span className="flow-port-label" style={{ top }}>
                 {label}
               </span>

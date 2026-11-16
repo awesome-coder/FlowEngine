@@ -162,7 +162,7 @@ public class FlowRuntime {
         if (plan == null) return false;
         FlowNode node = plan.nodes.get(nodeId);
         if (node == null || node.isDisabled()) return false;
-        FlowMessage message = new FlowMessage(new LinkedHashMap<>(), null, traceId(), 0);
+        FlowMessage message = new FlowMessage(new LinkedHashMap<>(), null, traceId(), 0, 0);
         dispatch(current, plan, node, message);
         return true;
     }
@@ -174,7 +174,7 @@ public class FlowRuntime {
         if (plan == null) return;
         FlowNode node = plan.nodes.get(nodeId);
         if (node == null || node.isDisabled()) return;
-        FlowMessage message = new FlowMessage(data, null, traceId(), 0);
+        FlowMessage message = new FlowMessage(data, null, traceId(), 0, 0);
         dispatch(current, plan, node, message);
     }
 
@@ -231,7 +231,7 @@ public class FlowRuntime {
         HttpExchange exchange = new HttpExchange(method, normalizedPath);
         Map<String, Object> msg = buildHttpMessage(method, normalizedPath, remoteAddress, headers, query,
                 match.params(), body, contentType);
-        FlowMessage message = new FlowMessage(msg, exchange, traceId(), 0);
+        FlowMessage message = new FlowMessage(msg, exchange, traceId(), 0, 0);
         try {
             dispatch(current, plan, node, message);
         } catch (Exception e) {
@@ -296,7 +296,8 @@ public class FlowRuntime {
             FlowNode target = plan.nodes.get(edge.getTarget());
             if (target == null) continue;
             Map<String, Object> copy = copyMessage(data);
-            FlowMessage next = new FlowMessage(copy, message.http(), message.traceId(), message.hops() + 1);
+            FlowMessage next = new FlowMessage(copy, message.http(), message.traceId(),
+                    message.hops() + 1, edge.getTargetPort());
             dispatch(current, plan, target, next);
         }
     }
@@ -349,7 +350,9 @@ public class FlowRuntime {
             return;
         }
         NodeDefinition definition = module.definition();
-        RuntimeContext ctx = new RuntimeContext(this, current, plan, node, definition, message);
+        int inputCount = effectiveInputs(node, definition);
+        int outputCount = effectiveOutputs(node, definition);
+        RuntimeContext ctx = new RuntimeContext(this, current, plan, node, definition, message, inputCount, outputCount);
         long started = System.nanoTime();
         events.nodeActivity(plan.flow.getId(), node.getId(), "active", -1);
         try {
@@ -406,11 +409,41 @@ public class FlowRuntime {
     private void fireScheduled(Deployment current, FlowPlan plan, FlowNode node) {
         if (!isCurrent(current)) return;
         try {
-            FlowMessage message = new FlowMessage(new LinkedHashMap<>(), null, traceId(), 0);
+            FlowMessage message = new FlowMessage(new LinkedHashMap<>(), null, traceId(), 0, 0);
             dispatch(current, plan, node, message);
         } catch (Exception e) {
             if (!shuttingDown) log.debug("Scheduled inject failed", e);
         }
+    }
+
+    private int effectiveInputs(FlowNode node, NodeDefinition definition) {
+        int count = node.getInputCount() == null ? definition.inputs() : node.getInputCount();
+        return Math.max(0, Math.min(count, definition.maxInputs()));
+    }
+
+    private int effectiveOutputs(FlowNode node, NodeDefinition definition) {
+        int count = node.getOutputCount() == null ? definition.outputs() : node.getOutputCount();
+        return Math.max(0, Math.min(count, definition.maxOutputs()));
+    }
+
+    private int validatedInputs(FlowNode node, NodeDefinition definition, String flowName,
+                                String nodeName, List<String> errors) {
+        int count = node.getInputCount() == null ? definition.inputs() : node.getInputCount();
+        if (count < 0 || count > definition.maxInputs()) {
+            errors.add(flowName + " / " + nodeName + ": inputs must be between 0 and "
+                    + definition.maxInputs() + " (got " + count + ")");
+        }
+        return Math.max(0, Math.min(count, definition.maxInputs()));
+    }
+
+    private int validatedOutputs(FlowNode node, NodeDefinition definition, String flowName,
+                                 String nodeName, List<String> errors) {
+        int count = node.getOutputCount() == null ? definition.outputs() : node.getOutputCount();
+        if (count < 0 || count > definition.maxOutputs()) {
+            errors.add(flowName + " / " + nodeName + ": outputs must be between 0 and "
+                    + definition.maxOutputs() + " (got " + count + ")");
+        }
+        return Math.max(0, Math.min(count, definition.maxOutputs()));
     }
 
     private Prepared prepare(Workspace workspace) {
@@ -448,6 +481,10 @@ public class FlowRuntime {
                     continue;
                 }
                 registry.applyDefaults(node);
+                NodeModule module = registry.find(node.getType());
+                NodeDefinition definition = module.definition();
+                validatedInputs(node, definition, flow.getName(), node.getName(), errors);
+                validatedOutputs(node, definition, flow.getName(), node.getName(), errors);
                 nodeCount++;
                 if (!node.isDisabled() && "mqttIn".equals(node.getType())) {
                     try {
@@ -493,11 +530,15 @@ public class FlowRuntime {
                 }
                 NodeDefinition sourceDef = sourceModule.definition();
                 NodeDefinition targetDef = targetModule.definition();
-                if (edge.getSourcePort() < 0 || edge.getSourcePort() >= sourceDef.outputs()) {
-                    errors.add(flow.getName() + ": " + source.getName() + " has no output " + edge.getSourcePort());
+                int sourceOutputs = effectiveOutputs(source, sourceDef);
+                int targetInputs = effectiveInputs(target, targetDef);
+                if (edge.getSourcePort() < 0 || edge.getSourcePort() >= sourceOutputs) {
+                    errors.add(flow.getName() + ": " + source.getName() + " has no output " + edge.getSourcePort()
+                            + " (configured: " + sourceOutputs + ")");
                 }
-                if (edge.getTargetPort() < 0 || edge.getTargetPort() >= targetDef.inputs()) {
-                    errors.add(flow.getName() + ": " + target.getName() + " has no input " + edge.getTargetPort());
+                if (edge.getTargetPort() < 0 || edge.getTargetPort() >= targetInputs) {
+                    errors.add(flow.getName() + ": " + target.getName() + " has no input " + edge.getTargetPort()
+                            + " (configured: " + targetInputs + ")");
                 }
             }
             plans.put(flow.getId(), plan);

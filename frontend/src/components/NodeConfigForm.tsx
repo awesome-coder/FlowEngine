@@ -32,6 +32,9 @@ function fieldVisible(node: FlowNodeModel, field: FieldDefinition): boolean {
   if (node.type === 'switch' && field.name === 'valueType') {
     return !['exists', 'isNull', 'isTrue', 'isFalse'].includes(String(config.operator ?? 'eq'));
   }
+  if (node.type === 'function' && field.name === 'combineTimeout') {
+    return String(config.inputMode ?? 'auto') !== 'each';
+  }
   return true;
 }
 
@@ -51,7 +54,7 @@ export function NodeConfigForm({ node, definition, onChange, layout = 'inspector
         <FieldControl
           key={`${node.id}:${field.name}`}
           field={field}
-          value={node.config?.[field.name]}
+          value={node.config?.[field.name] ?? field.defaultValue}
           onChange={(value) => onChange(field.name, value)}
           layout={layout}
           onExpandCode={onExpandCode}

@@ -1028,6 +1028,170 @@ pre {
   font-size: 13px;
 }
 
+/* Port configuration */
+.port-config {
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid #e8edf4;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+
+.port-config-compact {
+  margin: 10px 0;
+}
+
+.port-config-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.port-config-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.port-config-head strong {
+  font-size: 9.5px;
+  font-weight: 680;
+  color: #334155;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.port-config-head span {
+  font-size: 8.5px;
+  color: #94a3b8;
+}
+
+.port-config-hint {
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: #6366f1 !important;
+  background: #eef2ff;
+  border: 1px solid #e0e7ff;
+  font-size: 7.5px !important;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.port-config-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.port-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  background: #fff;
+  border: 1px solid #eef2f7;
+}
+
+.port-row-fixed {
+  opacity: 0.6;
+}
+
+.port-row-icon {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  color: #6366f1;
+  background: #eef2ff;
+  flex: none;
+}
+
+.port-row-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.port-row-copy strong {
+  font-size: 10px;
+  color: #334155;
+  font-weight: 600;
+}
+
+.port-row-copy span {
+  font-size: 8px;
+  color: #94a3b8;
+}
+
+.port-stepper {
+  display: flex;
+  align-items: center;
+  height: 25px;
+  border: 1px solid #dfe6f0;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+  flex: none;
+}
+
+.port-stepper button {
+  width: 24px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  color: #64748b;
+}
+
+.port-stepper button:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.port-stepper button:disabled {
+  color: #cbd5e1;
+  cursor: not-allowed;
+}
+
+.port-stepper input {
+  width: 30px;
+  height: 23px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid #eef2f7;
+  border-right: 1px solid #eef2f7;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 650;
+  color: #334155;
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.port-stepper input::-webkit-outer-spin-button,
+.port-stepper input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.port-fixed {
+  color: #b0bccd;
+  font-size: 12px;
+  padding: 0 10px;
+}
+
+.port-config-note {
+  margin: 6px 1px 0;
+  font-size: 8px;
+  line-height: 1.4;
+  color: #a0adbe;
+}
+
 /* ============================================================
    Canvas
    ============================================================ */
@@ -1436,6 +1600,11 @@ pre {
   background: rgba(255, 255, 255, 0.75);
   padding: 0 2px;
   border-radius: 2px;
+}
+
+.flow-port-label-in {
+  left: 9px;
+  right: auto;
 }
 
 /* ============================================================

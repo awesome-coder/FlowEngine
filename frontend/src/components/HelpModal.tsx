@@ -198,6 +198,10 @@ function JavaScriptHelp() {
           <span>Show live status on the node in the editor.</span>
         </div>
         <div>
+          <code>msg.inputs</code>
+          <span>With multiple Function inputs, an array of messages ordered by input port index.</span>
+        </div>
+        <div>
           <code>context</code>
           <span>Persistent key/value store scoped to this node instance.</span>
         </div>

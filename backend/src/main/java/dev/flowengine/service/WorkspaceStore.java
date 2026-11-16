@@ -23,6 +23,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -71,6 +72,8 @@ public class WorkspaceStore {
                 x REAL NOT NULL DEFAULT 0,
                 y REAL NOT NULL DEFAULT 0,
                 disabled INTEGER NOT NULL DEFAULT 0,
+                input_count INTEGER,
+                output_count INTEGER,
                 config_json TEXT NOT NULL DEFAULT '{}',
                 sort_order INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (id, flow_id)
@@ -126,6 +129,8 @@ public class WorkspaceStore {
                 statement.execute("PRAGMA journal_mode=WAL");
                 for (String ddl : SCHEMA) statement.execute(ddl);
             }
+            ensureColumn(connection, "nodes", "input_count", "INTEGER");
+            ensureColumn(connection, "nodes", "output_count", "INTEGER");
             if (workspaceCount(connection) == 0) {
                 Seed seed = readSeed();
                 save(seed.workspace());
@@ -220,7 +225,7 @@ public class WorkspaceStore {
     }
 
     private List<FlowNode> readNodes(Connection connection, String flowId) throws SQLException {
-        String sql = "SELECT id, type, name, x, y, disabled, config_json FROM nodes "
+        String sql = "SELECT id, type, name, x, y, disabled, config_json, input_count, output_count FROM nodes "
                 + "WHERE flow_id=? ORDER BY sort_order, id";
         List<FlowNode> nodes = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -234,6 +239,10 @@ public class WorkspaceStore {
                     node.setX(result.getDouble("x"));
                     node.setY(result.getDouble("y"));
                     node.setDisabled(result.getInt("disabled") != 0);
+                    int inputCount = result.getInt("input_count");
+                    if (!result.wasNull()) node.setInputCount(inputCount);
+                    int outputCount = result.getInt("output_count");
+                    if (!result.wasNull()) node.setOutputCount(outputCount);
                     String json = result.getString("config_json");
                     if (json != null && !json.isBlank()) {
                         node.setConfig(mapper.readValue(json, CONFIG_TYPE));
@@ -313,8 +322,9 @@ public class WorkspaceStore {
     private void insertFlows(Connection connection, Workspace workspace) throws Exception {
         String flowSql = "INSERT INTO flows (id, workspace_id, name, sort_order, updated_at) VALUES (?, ?, ?, ?, ?)";
         String nodeSql = """
-                INSERT INTO nodes (id, flow_id, type, name, x, y, disabled, config_json, sort_order)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO nodes (id, flow_id, type, name, x, y, disabled, input_count, output_count,
+                                   config_json, sort_order)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         String edgeSql = """
                 INSERT INTO edges (id, flow_id, source, target, source_port, target_port, sort_order)
@@ -341,8 +351,12 @@ public class WorkspaceStore {
                     nodeStatement.setDouble(5, node.getX());
                     nodeStatement.setDouble(6, node.getY());
                     nodeStatement.setInt(7, node.isDisabled() ? 1 : 0);
-                    nodeStatement.setString(8, mapper.writeValueAsString(node.getConfig()));
-                    nodeStatement.setInt(9, nodeOrder++);
+                    if (node.getInputCount() == null) nodeStatement.setNull(8, Types.INTEGER);
+                    else nodeStatement.setInt(8, node.getInputCount());
+                    if (node.getOutputCount() == null) nodeStatement.setNull(9, Types.INTEGER);
+                    else nodeStatement.setInt(9, node.getOutputCount());
+                    nodeStatement.setString(10, mapper.writeValueAsString(node.getConfig()));
+                    nodeStatement.setInt(11, nodeOrder++);
                     nodeStatement.addBatch();
                 }
 
@@ -361,6 +375,25 @@ public class WorkspaceStore {
             flowStatement.executeBatch();
             nodeStatement.executeBatch();
             edgeStatement.executeBatch();
+        }
+    }
+
+    private void ensureColumn(Connection connection, String table, String column, String type) throws SQLException {
+        boolean exists = false;
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (result.next()) {
+                if (column.equalsIgnoreCase(result.getString("name"))) {
+                    exists = true;
+                    break;
+                }
+            }
+        }
+        if (!exists) {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
+                log.info("Migrated SQLite schema: added {}.{}", table, column);
+            }
         }
     }
 

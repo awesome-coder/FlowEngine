@@ -37,6 +37,8 @@ export interface NodeDefinition {
   description?: string;
   inputs: number;
   outputs: number;
+  maxInputs?: number;
+  maxOutputs?: number;
   outputLabels?: string[];
   fields: FieldDefinition[];
   source?: 'builtin' | 'javascript';
@@ -53,6 +55,8 @@ export interface FlowNodeModel {
   y: number;
   config: Record<string, unknown>;
   disabled?: boolean;
+  inputCount?: number;
+  outputCount?: number;
 }
 
 export interface FlowEdgeModel {

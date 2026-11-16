@@ -249,6 +249,8 @@ NodeDefinition.builder("my-node", "My Node")
     .description("...")
     .inputs(1)
     .outputs(2)
+    .maxInputs(8)              // 可选，默认 8；0 表示该方向不可配置
+    .maxOutputs(8)
     .outputLabels("ok", "error")
     .keywords("demo", "custom")
     .fields(
@@ -262,6 +264,42 @@ NodeDefinition.builder("my-node", "My Node")
 ```
 
 字段工厂：`text`、`textarea`、`code`、`number`、`bool`、`select`、`json`、`secret`，复杂字段用 `FieldDefinition.builder(...)`。
+
+节点级端口覆盖由 `FlowNode.inputCount/outputCount` 保存。节点实现应使用 `ctx.outputCount()` 判断当前允许的输出端口数，例如：
+
+```java
+if (ctx.outputCount() > 1) {
+    ctx.send(msg, 1);
+}
+```
+
+JavaScript 插件和 Function 节点可以直接使用 `node.send(msg, outputIndex)`，端口上限会自动取自 effective count。
+
+Function 节点还支持多输入聚合：当 effective input count > 1 时，默认 `inputMode=auto` 会按端口索引收集消息，集齐后执行一次脚本。脚本可通过 `msg.inputs[0].payload` 等读取，`msg.payload` 是按输入端口排序的 payload 数组；超时未集齐时 `msg.incomplete=true` 且缺失槽位为 null。
+
+### 4. JavaScript 插件端口元数据
+
+如果需要自定义端口上限：
+
+```javascript
+module.exports = {
+  type: "multi-out",
+  name: "Multi Out",
+  inputs: 1,
+  outputs: 2,
+  maxInputs: 4,
+  maxOutputs: 8,
+  outputLabels: ["ok", "error"],
+  defaults: [],
+  execute(msg, config, node) {
+    node.send(msg, 0);
+    if (node.outputCount > 1) node.send({ ...msg, error: true }, 1);
+    return null;
+  }
+};
+```
+
+`node.outputCount` 在脚本中表示当前节点实际配置的输出数量。实际可获得的最大值由插件的 `maxOutputs` 与节点覆盖值共同限制。
 
 ---
 

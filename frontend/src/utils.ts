@@ -24,6 +24,28 @@ export function defaultConfig(definition: NodeDefinition): Record<string, unknow
   return config;
 }
 
+export function maxInputs(definition: NodeDefinition): number {
+  return definition.maxInputs ?? definition.inputs;
+}
+
+export function maxOutputs(definition: NodeDefinition): number {
+  return definition.maxOutputs ?? definition.outputs;
+}
+
+export function effectiveInputs(node: FlowNodeModel, definition: NodeDefinition | undefined): number {
+  if (!definition) return 1;
+  const max = maxInputs(definition);
+  const count = node.inputCount ?? definition.inputs;
+  return Math.max(0, Math.min(count, max));
+}
+
+export function effectiveOutputs(node: FlowNodeModel, definition: NodeDefinition | undefined): number {
+  if (!definition) return 1;
+  const max = maxOutputs(definition);
+  const count = node.outputCount ?? definition.outputs;
+  return Math.max(0, Math.min(count, max));
+}
+
 export function truncate(value: string, length = 52): string {
   if (value.length <= length) return value;
   return `${value.slice(0, length - 1)}…`;

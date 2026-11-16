@@ -117,10 +117,12 @@ public class JsPluginLoader {
         String description = string(meta.get("description"), "JavaScript node plugin from " + fileName);
         int inputs = integer(meta.get("inputs"), 1);
         int outputs = integer(meta.get("outputs"), 1);
+        int maxInputs = integer(meta.get("maxInputs"), -1);
+        int maxOutputs = integer(meta.get("maxOutputs"), -1);
         List<String> outputLabels = stringList(meta.get("outputLabels"));
         List<FieldDefinition> fields = parseFields(meta.get("defaults"), meta.get("fields"));
         List<String> keywords = stringList(meta.get("keywords"));
-        return NodeDefinition.builder(type, name)
+        NodeDefinition.Builder builder = NodeDefinition.builder(type, name)
                 .category(category)
                 .color(color)
                 .icon(icon)
@@ -132,8 +134,10 @@ public class JsPluginLoader {
                 .source("javascript")
                 .plugin(fileName)
                 .badge("JS")
-                .keywords(keywords.toArray(String[]::new))
-                .build();
+                .keywords(keywords.toArray(String[]::new));
+        if (maxInputs >= 0) builder.maxInputs(maxInputs);
+        if (maxOutputs >= 0) builder.maxOutputs(maxOutputs);
+        return builder.build();
     }
 
     private List<FieldDefinition> parseFields(Object defaults, Object fields) {

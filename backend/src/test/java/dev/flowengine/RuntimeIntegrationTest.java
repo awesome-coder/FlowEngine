@@ -222,6 +222,147 @@ class RuntimeIntegrationTest {
     }
 
     @Test
+    void combineFunctionInputsIntoPortOrderedArray() throws Exception {
+        Map<String, Object> functionConfig = new LinkedHashMap<>();
+        functionConfig.put("combineTimeout", 1000);
+        functionConfig.put("code", """
+                msg.payload = [msg.inputs[0].payload, msg.inputs[1].payload, msg.inputs[2].payload];
+                return msg;
+                """);
+        FlowNode function = new FlowNode("fn-combine", "function", "Combine", 300, 0, functionConfig);
+        function.setInputCount(3);
+
+        Map<String, Object> debugConfig = new LinkedHashMap<>();
+        debugConfig.put("property", "payload");
+
+        Workspace.Flow flow = new Workspace.Flow();
+        flow.setId("flow-combine");
+        flow.setName("Combine Inputs");
+        flow.setNodes(List.of(
+                injectNode("inject-one", "One", "one"),
+                injectNode("inject-two", "Two", "two"),
+                injectNode("inject-three", "Three", "three"),
+                function,
+                new FlowNode("combined-debug", "debug", "Combined Debug", 600, 0, debugConfig)
+        ));
+        flow.setEdges(List.of(
+                new FlowEdge("e1", "inject-one", "fn-combine", 0, 0),
+                new FlowEdge("e2", "inject-two", "fn-combine", 0, 1),
+                new FlowEdge("e3", "inject-three", "fn-combine", 0, 2),
+                new FlowEdge("e4", "fn-combine", "combined-debug", 0, 0)
+        ));
+
+        runtime.deploy(workspaceWith(flow));
+        assertTrue(runtime.trigger("flow-combine", "inject-one"));
+        assertTrue(runtime.trigger("flow-combine", "inject-two"));
+        Thread.sleep(250);
+        assertTrue(runtime.events().recentDebug(20).stream()
+                .noneMatch(event -> "combined-debug".equals(event.get("nodeId"))));
+        assertTrue(runtime.trigger("flow-combine", "inject-three"));
+        awaitDebug("combined-debug", 8000);
+        String json = mapper.writeValueAsString(runtime.events().recentDebug(20));
+        int one = json.indexOf("\"one\"");
+        int two = json.indexOf("\"two\"");
+        int three = json.indexOf("\"three\"");
+        assertTrue(one >= 0 && two > one && three > two, json);
+    }
+
+    @Test
+    void combineFunctionInputsFlushesPartialArrayOnTimeout() throws Exception {
+        Map<String, Object> functionConfig = new LinkedHashMap<>();
+        functionConfig.put("combineTimeout", 400);
+        functionConfig.put("code", """
+                msg.payload = { incomplete: msg.incomplete === true, values: msg.payload };
+                return msg;
+                """);
+        FlowNode function = new FlowNode("fn-timeout", "function", "Timeout combine", 300, 0, functionConfig);
+        function.setInputCount(3);
+        Map<String, Object> debugConfig = new LinkedHashMap<>();
+        debugConfig.put("property", "payload");
+
+        Workspace.Flow flow = new Workspace.Flow();
+        flow.setId("flow-combine-timeout");
+        flow.setName("Combine Timeout");
+        flow.setNodes(List.of(
+                injectNode("inject-only", "Only", "one"),
+                function,
+                new FlowNode("timeout-debug", "debug", "Timeout Debug", 600, 0, debugConfig)
+        ));
+        flow.setEdges(List.of(
+                new FlowEdge("e1", "inject-only", "fn-timeout", 0, 0),
+                new FlowEdge("e2", "fn-timeout", "timeout-debug", 0, 0)
+        ));
+
+        runtime.deploy(workspaceWith(flow));
+        assertTrue(runtime.trigger("flow-combine-timeout", "inject-only"));
+        awaitDebug("timeout-debug", 8000);
+        String json = mapper.writeValueAsString(runtime.events().recentDebug(20));
+        assertTrue(json.contains("\"incomplete\":true"), json);
+        assertTrue(json.contains("\"one\""), json);
+        assertTrue(json.contains("null"), json);
+    }
+
+    @Test
+    void customOutputCountAllowsFunctionToSendOnExtraPort() throws Exception {
+        Map<String, Object> injectConfig = new LinkedHashMap<>();
+        injectConfig.put("payloadType", "string");
+        injectConfig.put("payload", "start");
+
+        Map<String, Object> functionConfig = new LinkedHashMap<>();
+        functionConfig.put("code", """
+                node.send({ payload: "second-output" }, 1);
+                return null;
+                """);
+
+        Map<String, Object> debugConfig = new LinkedHashMap<>();
+        debugConfig.put("property", "payload");
+
+        FlowNode function = new FlowNode("fn-multi", "function", "Multi output", 300, 0, functionConfig);
+        function.setOutputCount(3);
+        FlowNode debug = new FlowNode("debug-extra", "debug", "Extra Debug", 600, 0, debugConfig);
+        debug.setInputCount(2);
+
+        Workspace.Flow flow = new Workspace.Flow();
+        flow.setId("flow-multi-output");
+        flow.setName("Multi Output");
+        flow.setNodes(List.of(
+                new FlowNode("inject", "inject", "Inject", 0, 0, injectConfig),
+                function,
+                debug
+        ));
+        flow.setEdges(List.of(
+                new FlowEdge("e1", "inject", "fn-multi", 0, 0),
+                new FlowEdge("e2", "fn-multi", "debug-extra", 1, 1)
+        ));
+
+        runtime.deploy(workspaceWith(flow));
+        assertTrue(runtime.trigger("flow-multi-output", "inject"));
+        awaitDebug("debug-extra");
+        String json = mapper.writeValueAsString(runtime.events().recentDebug(20));
+        assertTrue(json.contains("second-output"), json);
+    }
+
+    @Test
+    void invalidPortOverrideFailsDeployment() {
+        Map<String, Object> functionConfig = new LinkedHashMap<>();
+        functionConfig.put("code", "return msg;");
+        FlowNode function = new FlowNode("fn", "function", "Function", 300, 0, functionConfig);
+        function.setOutputCount(99);
+        Workspace.Flow flow = new Workspace.Flow();
+        flow.setId("flow-invalid-ports");
+        flow.setName("Invalid Ports");
+        flow.setNodes(List.of(
+                new FlowNode("inject", "inject", "Inject", 0, 0, Map.of("payloadType", "string", "payload", "x")),
+                function
+        ));
+        flow.setEdges(List.of(new FlowEdge("e1", "inject", "fn", 0, 0)));
+
+        DeploymentException error = assertThrows(DeploymentException.class,
+                () -> runtime.deploy(workspaceWith(flow)));
+        assertTrue(error.errors().stream().anyMatch(message -> message.contains("outputs must be between")));
+    }
+
+    @Test
     void unknownNodeTypeFailsDeployment() {
         Workspace workspace = store.load();
         workspace.getFlows().getFirst().getNodes().getFirst().setType("does-not-exist");
@@ -262,6 +403,13 @@ class RuntimeIntegrationTest {
         return workspace;
     }
 
+    private FlowNode injectNode(String id, String name, String payload) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("payloadType", "string");
+        config.put("payload", payload);
+        return new FlowNode(id, "inject", name, 0, 0, config);
+    }
+
     private void awaitDebug(String nodeId) throws Exception {
         awaitDebug(nodeId, 4000);
     }
@@ -274,6 +422,7 @@ class RuntimeIntegrationTest {
             if (found) return;
             Thread.sleep(40);
         }
-        fail("Timed out waiting for debug event from " + nodeId);
+        fail("Timed out waiting for debug event from " + nodeId + "; recent="
+                + mapper.writeValueAsString(runtime.events().recentDebug(30)));
     }
 }

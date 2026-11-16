@@ -1,10 +1,11 @@
 import { Copy, FileCode2, Info, Play, Trash2 } from 'lucide-react';
 import type { FlowNodeModel, NodeDefinition, NodeStatus } from '../types';
-import { nodeStatusColor } from '../utils';
+import { effectiveInputs, effectiveOutputs, nodeStatusColor } from '../utils';
 import { iconFor } from '../icons';
 import { Badge } from './Primitives';
 import { Modal } from './Modal';
 import { NodeConfigForm } from './NodeConfigForm';
+import { PortConfigurator } from './PortConfigurator';
 
 interface Props {
   node: FlowNodeModel;
@@ -13,6 +14,7 @@ interface Props {
   onClose: () => void;
   onChangeName: (name: string) => void;
   onChangeConfig: (name: string, value: unknown) => void;
+  onChangePorts: (inputCount: number, outputCount: number) => void;
   onDelete: () => void;
   onDuplicate: () => void;
   onTrigger: () => void;
@@ -26,6 +28,7 @@ export function NodeSettingsModal({
   onClose,
   onChangeName,
   onChangeConfig,
+  onChangePorts,
   onDelete,
   onDuplicate,
   onTrigger,
@@ -92,6 +95,8 @@ export function NodeSettingsModal({
             </div>
           </div>
 
+          <PortConfigurator node={node} definition={definition} onChange={onChangePorts} compact />
+
           <NodeConfigForm
             node={node}
             definition={definition}
@@ -109,11 +114,11 @@ export function NodeSettingsModal({
             <dl>
               <div>
                 <dt>Inputs</dt>
-                <dd>{definition.inputs}</dd>
+                <dd>{effectiveInputs(node, definition)}</dd>
               </div>
               <div>
                 <dt>Outputs</dt>
-                <dd>{definition.outputs}</dd>
+                <dd>{effectiveOutputs(node, definition)}</dd>
               </div>
               <div>
                 <dt>Source</dt>

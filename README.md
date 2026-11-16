@@ -7,6 +7,7 @@ FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：React 负�
 ## 核心能力
 
 - **可视化编排**：拖拽节点、端口连线、节点/连线选择与删除、缩放、MiniMap、自动适配画布。
+- **可配置端口**：每个节点可在 Inspector / 完整编辑器中调整输入与输出数量（0–8，Node-RED 风格），Function 节点可向任意输出端口发送消息。
 - **多 Flow 工作区**：顶部标签管理多个流程，可新建、重命名、删除、导入和导出。
 - **数据驱动配置**：节点表单由后端 `NodeDefinition` 生成，支持文本、数字、开关、下拉、JSON、代码编辑器，插件新增字段无需改前端。
 - **完整运行时**：部署快照、异步消息分发、连线多路复用、防止环路、延时调度、节点状态与 Debug 实时推送。
@@ -157,6 +158,65 @@ return msg;
 
 JavaScript 由 Rhino 在 JVM 内执行，默认限制 2500 万条指令，并禁止访问 Java 类。它不是完整的 Node.js 运行时：没有 `require`、`fs`、`http`，也没有异步 `setTimeout`；需要等待时请使用 **Delay** 节点，需要发请求时使用 **HTTP Request** 节点。
 
+## 端口数量配置
+
+选中任意节点后，Inspector 中会出现 **Ports** 区域；双击节点打开的完整编辑器里也有同样的控件。
+
+- **Inputs**：0–8，新增的输入端口都可以接收上游消息并触发该节点执行。
+- **Outputs**：0–8，Function / JavaScript 插件节点可以通过 `node.send(msg, outputIndex)` 使用新增输出端口，返回值数组也能映射到多个输出。
+- 点击 `−` / `+` 或直接输入数字；减少端口会同步删除超出新范围的连线。
+- 默认端口为 0 的方向固定不可增加，例如 Inject 没有输入，HTTP Response 没有输出。
+- 端口数量随节点保存在 SQLite 中（`input_count` / `output_count`），重新加载后保持。
+- 后端部署时会校验端口范围和连线端口，非法配置会拒绝部署。
+
+Function 多输出示例：
+
+```javascript
+// 设置 Outputs = 3 后：
+node.send({ payload: "ok" }, 0);
+node.send({ payload: "warning" }, 1);
+node.send({ payload: "failed" }, 2);
+return null;
+```
+
+![Configurable ports](docs/ports.png)
+
+## 多输入 Function：按端口合并为数组
+
+当 Function 配置了多个输入端口（例如 3 个）并且 `Input mode` 保持默认的 `Auto — combine when multiple inputs` 时，FlowEngine 会等待每个输入端口都收到一条消息，然后只执行一次函数。
+
+消息按 **输入端口索引** 排序后放入：
+
+- `msg.inputs`：完整消息数组，例如 `msg.inputs[0]`、`msg.inputs[1]`、`msg.inputs[2]`
+- `msg.payload`：各输入消息的 payload 数组
+- `msg.topics`：各输入消息的 topic 数组
+- `msg.inputCount`：输入端口数量
+
+示例：
+
+```javascript
+// Function Inputs = 3，Input mode = Auto / Combine
+const first = msg.inputs[0];
+const second = msg.inputs[1];
+const third = msg.inputs[2];
+
+msg.payload = {
+  first: first.payload,
+  second: second.payload,
+  third: third.payload,
+  topics: msg.topics
+};
+return msg;
+```
+
+说明：
+
+- 每个上游节点必须连接到 **不同的输入端口**；连接到同一个端口的多条线只会保留最后一条。
+- 等待期间节点状态显示 `waiting 1/3`、`waiting 2/3`；集齐后状态为 `combined 3/3`。
+- 默认等待超时为 5 秒。超时后会以已到达的数据执行一次，缺失槽位为 `null`，并设置 `msg.incomplete = true`。
+- 如果希望每个输入消息独立执行，将 `Input mode` 改为 `Each message separately`。
+- 超时时间可在 Function 节点属性中通过 `Combine timeout (ms)` 调整。
+
 ## HTTP API 与工作流端点
 
 工作流内的 HTTP In 节点挂载在 `/hook` 下：
@@ -288,6 +348,7 @@ npm.cmd run build
 - Rhino 脚本变换、`node.send`、上下文持久化、插件、死循环熔断、Java 访问隔离。
 - 工作区部署、HTTP In/Response、Debug 事件、JavaScript 插件、未知节点校验、REST API。
 - SQLite 建表、事务保存、重新加载、旧 JSON 迁移和自定义数据库路径。
+- 可配置端口：Function 多输出路由、端口数量持久化、非法端口拒绝部署。
 - MQTT 配置校验、内置 Moquette broker 的订阅/发布、JSON payload 解析。
 - `PropertyPath` 与 Mustache 模板。
 - Java ServiceLoader 插件 JAR 加载。
@@ -298,6 +359,7 @@ npm.cmd run build
 - SQLite 已启用 WAL 与事务写入；数据库文件默认是 `data/flowengine.db`。
 - MQTT In 在部署时异步连接 broker；broker 不可达时节点变红并在 Debug 面板显示错误，修复后重新 Deploy 即可重连。
 - MQTT Out 使用独立客户端，首次发布时建立连接；重新部署/停止 Runtime 会关闭旧客户端。
+- 端口默认最大 8 个；额外输出是否产生消息取决于具体节点实现，Function 和 JavaScript 插件支持任意输出索引。
 - 消息节点异步执行，不保证跨分支的严格顺序；同一节点内保持顺序。
 - 部署会取消旧部署的 Delay/定时器；进行中的节点可以自然结束，新消息只进入新部署。
 - HTTP In 必须最终到达 HTTP Response 节点，否则请求会在超时后返回 504。

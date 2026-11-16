@@ -41,6 +41,9 @@ class WorkspaceStoreTest {
         config.put("payloadType", "string");
         config.put("payload", "persisted");
         first.setConfig(config);
+        FlowNode configurablePorts = flow.getNodes().get(1);
+        configurablePorts.setInputCount(2);
+        configurablePorts.setOutputCount(3);
         flow.getNodes().add(new FlowNode("extra-debug", "debug", "Extra Debug", 900, 200,
                 Map.of("property", "payload")));
 
@@ -53,6 +56,8 @@ class WorkspaceStoreTest {
         FlowNode reloadedFirst = loaded.getFlows().getFirst().getNodes().getFirst();
         assertEquals("Stored node", reloadedFirst.getName());
         assertEquals("persisted", reloadedFirst.getConfig().get("payload"));
+        assertEquals(2, loaded.getFlows().getFirst().getNodes().get(1).getInputCount());
+        assertEquals(3, loaded.getFlows().getFirst().getNodes().get(1).getOutputCount());
         assertTrue(loaded.getFlows().getFirst().getNodes().stream()
                 .anyMatch(node -> "extra-debug".equals(node.getId())));
 

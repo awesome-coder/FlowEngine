@@ -145,7 +145,7 @@ public class JavaScriptEngine {
     public void dispatchReturn(Object value, ScriptHost host) {
         if (value == null || Undefined.isUndefined(value)) return;
         if (value instanceof Map<?, ?> raw) {
-            host.send(asMessage(raw), 0);
+            host.send(asJavaMessage(raw), 0);
             return;
         }
         if (value instanceof List<?> list) {
@@ -156,24 +156,30 @@ public class JavaScriptEngine {
                     Object output = list.get(i);
                     if (output instanceof List<?> messages) {
                         for (Object message : messages) {
-                            if (message instanceof Map<?, ?> map) host.send(asMessage(map), i);
+                            if (message instanceof Map<?, ?> map) host.send(asJavaMessage(map), i);
                         }
                     } else if (output instanceof Map<?, ?> map) {
-                        host.send(asMessage(map), i);
+                        host.send(asJavaMessage(map), i);
                     }
                 }
                 return;
             }
             for (Object item : list) {
                 if (item instanceof Map<?, ?> map) {
-                    host.send(asMessage(map), 0);
+                    host.send(asJavaMessage(map), 0);
                 } else if (item instanceof List<?> nestedMessages) {
                     for (Object message : nestedMessages) {
-                        if (message instanceof Map<?, ?> map) host.send(asMessage(map), 0);
+                        if (message instanceof Map<?, ?> map) host.send(asJavaMessage(map), 0);
                     }
                 }
             }
         }
+    }
+
+    private Map<String, Object> asJavaMessage(Map<?, ?> raw) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        raw.forEach((key, value) -> result.put(String.valueOf(key), value));
+        return result;
     }
 
     public void validate(String source) {
@@ -255,6 +261,7 @@ public class JavaScriptEngine {
         node.put("id", node, host.nodeId());
         node.put("name", node, host.nodeName());
         node.put("type", node, host.nodeType());
+        node.put("outputCount", node, host.outputCount());
         node.put("send", node, fn("send", args -> {
             if (args.length == 0) throw new EvaluatorException("node.send(msg) requires a message");
             Object first = args[0];

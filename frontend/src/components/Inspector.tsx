@@ -22,10 +22,11 @@ import type {
   Workspace,
 } from '../types';
 import { endpointUrl } from '../api';
-import { cn, nodeStatusColor } from '../utils';
+import { cn, effectiveInputs, effectiveOutputs, nodeStatusColor } from '../utils';
 import { iconFor } from '../icons';
 import { Badge } from './Primitives';
 import { NodeConfigForm } from './NodeConfigForm';
+import { PortConfigurator } from './PortConfigurator';
 
 interface Props {
   workspace: Workspace;
@@ -38,6 +39,7 @@ interface Props {
   endpoints: EndpointInfo[];
   onChangeNode: (patch: Partial<FlowNodeModel>) => void;
   onChangeConfig: (name: string, value: unknown) => void;
+  onChangePorts: (inputCount: number, outputCount: number) => void;
   onDeleteNode: () => void;
   onDuplicateNode: () => void;
   onOpenNodeSettings: () => void;
@@ -59,6 +61,7 @@ export function Inspector({
   endpoints,
   onChangeNode,
   onChangeConfig,
+  onChangePorts,
   onDeleteNode,
   onDuplicateNode,
   onOpenNodeSettings,
@@ -77,6 +80,7 @@ export function Inspector({
         deployed={deployed}
         onChangeNode={onChangeNode}
         onChangeConfig={onChangeConfig}
+        onChangePorts={onChangePorts}
         onDeleteNode={onDeleteNode}
         onDuplicateNode={onDuplicateNode}
         onOpenNodeSettings={onOpenNodeSettings}
@@ -115,6 +119,7 @@ function NodeInspector({
   deployed,
   onChangeNode,
   onChangeConfig,
+  onChangePorts,
   onDeleteNode,
   onDuplicateNode,
   onOpenNodeSettings,
@@ -126,6 +131,7 @@ function NodeInspector({
   deployed: boolean;
   onChangeNode: (patch: Partial<FlowNodeModel>) => void;
   onChangeConfig: (name: string, value: unknown) => void;
+  onChangePorts: (inputCount: number, outputCount: number) => void;
   onDeleteNode: () => void;
   onDuplicateNode: () => void;
   onOpenNodeSettings: () => void;
@@ -168,13 +174,15 @@ function NodeInspector({
 
       <div className="inspector-pills">
         <span className="inspector-pill">
-          <Link2 size={12} /> {definition.inputs} in / {definition.outputs} out
+          <Link2 size={12} /> {effectiveInputs(node, definition)} in / {effectiveOutputs(node, definition)} out
         </span>
         <span className="inspector-pill">{definition.source === 'javascript' ? 'JavaScript plugin' : 'Built-in'}</span>
         {deployed ? <Badge tone="green">live</Badge> : <Badge tone="amber">draft</Badge>}
       </div>
 
       <p className="inspector-description">{definition.description}</p>
+
+      <PortConfigurator node={node} definition={definition} onChange={onChangePorts} />
 
       <div className="inspector-divider">
         <span>Configuration</span>

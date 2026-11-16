@@ -58,6 +58,23 @@ class JavaScriptEngineTest {
     }
 
     @Test
+    void exposesEffectiveOutputCountToScripts() {
+        TestHost host = new TestHost();
+        Object returned = engine.executeFunction("""
+                msg.payload = node.outputCount;
+                node.send({ payload: "port-counter" }, 3);
+                return msg;
+                """, new LinkedHashMap<>(), host);
+        engine.dispatchReturn(returned, host);
+
+        assertEquals(2, host.sent.size());
+        assertEquals("port-counter", host.sent.getFirst().get("payload"));
+        assertEquals(3, host.sent.getFirst().get("_output"));
+        assertEquals(4L, host.sent.get(1).get("payload"));
+        assertEquals(0, host.sent.get(1).get("_output"));
+    }
+
+    @Test
     void contextFlowAndGlobalStoresPersist() {
         TestHost host = new TestHost();
         engine.executeFunction("""

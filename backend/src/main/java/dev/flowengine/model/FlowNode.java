@@ -16,6 +16,8 @@ public class FlowNode {
     private double x;
     private double y;
     private boolean disabled;
+    private Integer inputCount;
+    private Integer outputCount;
 
     public FlowNode() {
     }
@@ -45,6 +47,22 @@ public class FlowNode {
     public void setY(double y) { this.y = y; }
     public boolean isDisabled() { return disabled; }
     public void setDisabled(boolean disabled) { this.disabled = disabled; }
+    public Integer getInputCount() { return inputCount; }
+    public void setInputCount(Integer inputCount) {
+        this.inputCount = inputCount == null ? null : Math.max(0, inputCount);
+    }
+    public Integer getOutputCount() { return outputCount; }
+    public void setOutputCount(Integer outputCount) {
+        this.outputCount = outputCount == null ? null : Math.max(0, outputCount);
+    }
+
+    public int effectiveInputs(NodeDefinition definition) {
+        return inputCount == null ? definition.inputs() : Math.max(0, inputCount);
+    }
+
+    public int effectiveOutputs(NodeDefinition definition) {
+        return outputCount == null ? definition.outputs() : Math.max(0, outputCount);
+    }
 
     public void normalize() {
         if (id == null || id.isBlank()) id = UUID.randomUUID().toString();

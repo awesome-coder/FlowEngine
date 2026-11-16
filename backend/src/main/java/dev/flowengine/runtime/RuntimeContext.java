@@ -4,7 +4,6 @@ import dev.flowengine.model.FlowNode;
 import dev.flowengine.model.NodeDefinition;
 import dev.flowengine.model.NodeStatus;
 
-import java.util.List;
 import java.util.Map;
 
 final class RuntimeContext implements NodeExecutionContext {
@@ -15,15 +14,19 @@ final class RuntimeContext implements NodeExecutionContext {
     private final FlowNode node;
     private final NodeDefinition definition;
     private final FlowMessage message;
+    private final int inputCount;
+    private final int outputCount;
 
     RuntimeContext(FlowRuntime runtime, Deployment deployment, FlowPlan plan, FlowNode node,
-                   NodeDefinition definition, FlowMessage message) {
+                   NodeDefinition definition, FlowMessage message, int inputCount, int outputCount) {
         this.runtime = runtime;
         this.deployment = deployment;
         this.plan = plan;
         this.node = node;
         this.definition = definition;
         this.message = message;
+        this.inputCount = inputCount;
+        this.outputCount = outputCount;
     }
 
     FlowMessage message() {
@@ -34,6 +37,9 @@ final class RuntimeContext implements NodeExecutionContext {
     @Override public String nodeId() { return node.getId(); }
     @Override public String nodeName() { return node.getName() == null ? definition.name() : node.getName(); }
     @Override public int deploymentGeneration() { return (int) deployment.id; }
+    @Override public int inputPort() { return message.inputPort(); }
+    @Override public int inputCount() { return inputCount; }
+    @Override public int outputCount() { return outputCount; }
     @Override public Map<String, Object> config() { return node.getConfig(); }
 
     @Override
@@ -44,8 +50,10 @@ final class RuntimeContext implements NodeExecutionContext {
     @Override
     public void send(Map<String, Object> msg, int output) {
         if (msg == null) return;
-        if (output < 0 || output >= definition.outputs()) {
-            throw new IllegalArgumentException("Node " + node.getId() + " has no output " + output);
+        if (outputCount == 0) return;
+        if (output < 0 || output >= outputCount) {
+            throw new IllegalArgumentException("Node " + node.getId() + " has no output " + output
+                    + " (configured outputs: " + outputCount + ")");
         }
         runtime.emitFrom(deployment, plan, node, message, msg, output);
     }
