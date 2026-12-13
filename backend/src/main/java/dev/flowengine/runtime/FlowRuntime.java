@@ -14,17 +14,21 @@ import dev.flowengine.mqtt.MqttService;
 import dev.flowengine.mqtt.MqttSettings;
 import dev.flowengine.service.NodeRegistry;
 import dev.flowengine.service.WorkspaceStore;
+import dev.flowengine.util.CronUtil;
 import dev.flowengine.util.NodeConfig;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -390,8 +394,23 @@ public class FlowRuntime {
         for (FlowPlan plan : current.flows.values()) {
             for (FlowNode node : plan.nodes.values()) {
                 if (!"inject".equals(node.getType()) || node.isDisabled()) continue;
-                long repeatSeconds = Math.max(0, NodeConfig.longValue(node, "repeat", 0));
                 boolean once = NodeConfig.bool(node, "once", false);
+                String scheduleType = NodeConfig.string(node, "scheduleType", "interval");
+                if ("cron".equals(scheduleType)) {
+                    try {
+                        CronExpression expression = CronUtil.parse(NodeConfig.string(node, "cron", ""));
+                        if (once) {
+                            current.timers.add(scheduler.schedule(
+                                    () -> fireScheduled(current, plan, node), 250, TimeUnit.MILLISECONDS));
+                        }
+                        scheduleCron(current, plan, node, expression);
+                    } catch (IllegalArgumentException e) {
+                        errors.incrementAndGet();
+                        events.error(plan.flow.getId(), node.getId(), node.getName(), e.getMessage());
+                    }
+                    continue;
+                }
+                long repeatSeconds = Math.max(0, NodeConfig.longValue(node, "repeat", 0));
                 if (repeatSeconds > 0) {
                     long period = repeatSeconds * 1000;
                     long initial = once ? 250 : period;
@@ -404,6 +423,21 @@ public class FlowRuntime {
                 }
             }
         }
+    }
+
+    private void scheduleCron(Deployment current, FlowPlan plan, FlowNode node, CronExpression expression) {
+        if (!isCurrent(current)) return;
+        ZonedDateTime now = ZonedDateTime.now();
+        ZonedDateTime next = expression.next(now);
+        if (next == null) return;
+        long delay = Math.max(1, Duration.between(now, next).toMillis());
+        current.timers.removeIf(ScheduledFuture::isDone);
+        ScheduledFuture<?> timer = scheduler.schedule(() -> {
+            if (!isCurrent(current)) return;
+            fireScheduled(current, plan, node);
+            scheduleCron(current, plan, node, expression);
+        }, delay, TimeUnit.MILLISECONDS);
+        current.timers.add(timer);
     }
 
     private void fireScheduled(Deployment current, FlowPlan plan, FlowNode node) {
@@ -489,6 +523,14 @@ public class FlowRuntime {
                 if (!node.isDisabled() && "mqttIn".equals(node.getType())) {
                     try {
                         mqttSpecs.add(MqttInSpec.from(flow.getId(), flow.getName(), node));
+                    } catch (IllegalArgumentException e) {
+                        errors.add(flow.getName() + " / " + node.getName() + ": " + e.getMessage());
+                    }
+                }
+                if (!node.isDisabled() && "inject".equals(node.getType())
+                        && "cron".equals(NodeConfig.string(node, "scheduleType", "interval"))) {
+                    try {
+                        CronUtil.parse(NodeConfig.string(node, "cron", ""));
                     } catch (IllegalArgumentException e) {
                         errors.add(flow.getName() + " / " + node.getName() + ": " + e.getMessage());
                     }

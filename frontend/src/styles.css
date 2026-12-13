@@ -5195,3 +5195,229 @@ pre {
     right: 12px;
   }
 }
+
+/* Cron schedule builder */
+.cron-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 2px;
+}
+
+.cron-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.cron-presets-label {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-right: 2px;
+}
+
+.cron-chip {
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.cron-chip:hover {
+  border-color: var(--line-strong);
+  color: var(--ink-2);
+  background: var(--surface-2);
+}
+
+.cron-chip.active {
+  border-color: #c7d2fe;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.cron-frequency {
+  display: grid;
+  gap: 5px;
+}
+
+.cron-frequency label,
+.cron-advanced label {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.cron-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+
+.cron-inline input[type="number"] {
+  width: 58px;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 11.5px;
+}
+
+.cron-inline input[type="time"] {
+  width: 104px;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 11.5px;
+}
+
+.cron-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cron-weekday {
+  width: 29px;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 10.5px;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.cron-weekday:hover {
+  border-color: var(--line-strong);
+  color: var(--ink-2);
+}
+
+.cron-weekday.active {
+  border-color: #c7d2fe;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 650;
+}
+
+.cron-advanced {
+  display: grid;
+  gap: 4px;
+}
+
+.cron-raw {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.cron-raw-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.cron-raw-help code {
+  color: var(--ink-2);
+}
+
+.cron-expression {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.cron-expression code {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--brand);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cron-expression span {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.cron-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  min-height: 18px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.cron-next-label {
+  color: var(--muted-2);
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.cron-next-time {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 10px;
+}
+
+.cron-timezone {
+  margin-left: auto;
+  color: var(--muted-2);
+  font-size: 9.5px;
+}
+
+.cron-error {
+  color: var(--red);
+  line-height: 1.5;
+}
+
+.cron-muted {
+  color: var(--muted-2);
+}
+
+/* Keep generated cron expression readable instead of truncating it. */
+.cron-expression {
+  display: grid;
+  gap: 3px;
+}
+
+.cron-expression code {
+  overflow: visible;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.cron-expression span {
+  margin-left: 0;
+}

@@ -47,7 +47,7 @@
 | `plugins` | JavaScript 文件插件、Java JAR ServiceLoader |
 | `runtime` | 部署快照、消息分发、HTTP exchange、MQTT 调度、上下文、定时器 |
 | `service` | 节点注册表、SQLite 工作区存储 |
-| `util` | 属性路径、模板渲染、配置读取 |
+| `util` | 属性路径、模板渲染、配置读取、Cron 解析 |
 
 ## 部署生命周期
 
@@ -63,7 +63,7 @@
    - 收集 HTTP 路由；
    - 记录警告。
 5. 旧部署 `active=false`，取消其 Delay / Inject 定时器，关闭旧 MQTT 客户端；新部署原子替换。
-6. 启动 Inject 的 interval/once 定时器，异步连接 MQTT In，发布 `runtime`/`deploy` 事件。
+6. 启动 Inject 的 interval/once/cron 定时器，异步连接 MQTT In，发布 `runtime`/`deploy` 事件。
 7. 新消息只进入新部署；旧部署已开始执行的节点可自然结束。
 
 如果构建阶段校验失败，抛出 `DeploymentException`，旧部署继续运行，API 返回 400 与错误列表。
@@ -92,7 +92,7 @@ RuntimeContext.executeNode
 - 每个输出端口可为多条边分别深拷贝，避免分支间共享可变对象。
 - `hops` 最大 256，检测 Flow 环路。
 - 每个 Node 有独立的 `NodeContext`，Flow 有 `flowContext`，Runtime 有全局 `globalContext`；都在 `ConcurrentHashMap` 中。
-- Delay / interval 使用 `ScheduledExecutorService`，`ScheduledFuture` 挂在当前部署上，重新部署时取消。
+- Delay / interval / cron 使用 `ScheduledExecutorService`，`ScheduledFuture` 挂在当前部署上，重新部署时取消。Cron 使用 Spring `CronExpression` 计算下一次运行时间，5 段表达式会转换为 6 段（秒位补 0）；每次触发后重新计算下一次。
 
 ## 端口数量
 

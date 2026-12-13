@@ -343,6 +343,52 @@ class RuntimeIntegrationTest {
     }
 
     @Test
+    void cronInjectFiresOnSchedule() throws Exception {
+        Map<String, Object> injectConfig = new LinkedHashMap<>();
+        injectConfig.put("payloadType", "string");
+        injectConfig.put("payload", "cron-fired");
+        injectConfig.put("scheduleType", "cron");
+        injectConfig.put("cron", "*/1 * * * * *");
+        Map<String, Object> debugConfig = new LinkedHashMap<>();
+        debugConfig.put("property", "payload");
+
+        Workspace.Flow flow = new Workspace.Flow();
+        flow.setId("flow-cron");
+        flow.setName("Cron");
+        flow.setNodes(List.of(
+                new FlowNode("cron-inject", "inject", "Cron Inject", 0, 0, injectConfig),
+                new FlowNode("cron-debug", "debug", "Cron Debug", 300, 0, debugConfig)
+        ));
+        flow.setEdges(List.of(new FlowEdge("e1", "cron-inject", "cron-debug", 0, 0)));
+
+        runtime.deploy(workspaceWith(flow));
+        awaitDebug("cron-debug", 6000);
+        String json = mapper.writeValueAsString(runtime.events().recentDebug(20));
+        assertTrue(json.contains("cron-fired"), json);
+    }
+
+    @Test
+    void invalidCronFailsDeployment() {
+        Map<String, Object> injectConfig = new LinkedHashMap<>();
+        injectConfig.put("payloadType", "string");
+        injectConfig.put("payload", "x");
+        injectConfig.put("scheduleType", "cron");
+        injectConfig.put("cron", "not a cron");
+        Workspace.Flow flow = new Workspace.Flow();
+        flow.setId("flow-invalid-cron");
+        flow.setName("Invalid Cron");
+        flow.setNodes(List.of(
+                new FlowNode("inject", "inject", "Inject", 0, 0, injectConfig)
+        ));
+        flow.setEdges(List.of());
+
+        DeploymentException error = assertThrows(DeploymentException.class,
+                () -> runtime.deploy(workspaceWith(flow)));
+        assertTrue(error.errors().stream().anyMatch(message -> message.contains("Cron expression")),
+                error.errors().toString());
+    }
+
+    @Test
     void invalidPortOverrideFailsDeployment() {
         Map<String, Object> functionConfig = new LinkedHashMap<>();
         functionConfig.put("code", "return msg;");

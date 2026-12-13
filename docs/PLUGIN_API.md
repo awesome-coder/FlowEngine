@@ -10,6 +10,75 @@ FlowEngine 的节点是数据驱动的：后端注册一个 `NodeModule`，返�
 | Spring Bean | `backend/src/main/java/**` | 是 | 需要注入 Spring 服务、连接池、复杂逻辑 |
 | Java JAR | `data/plugins/*.jar` | 是（或 Reload） | 独立分发、团队内复用、二进制插件 |
 
+## 前后端如何衔接
+
+自定义节点不需要写 React 组件，前后端通过 `NodeDefinition` 元数据衔接：
+
+```text
+NodeModule.definition()
+        │
+        ▼
+NodeRegistry（内置 + Java JAR + JavaScript）
+        │
+        ▼
+GET /api/node-types
+        │
+        ▼
+React App 启动时读取 catalog
+        │
+        ├── Palette：按 category 分组，显示 name/color/icon/description
+        ├── Canvas：按 inputs/outputs/maxInputs/maxOutputs 生成端口
+        ├── Inspector：按 fields 自动生成配置表单
+        └── 保存/部署：节点 config 原样提交给后端 execute()
+```
+
+前端只读取**元数据**，不会执行后端代码。运行时仍由后端 `NodeModule.execute()` 处理消息。
+
+### 必须提供的元数据
+
+| 字段 | 说明 |
+| --- | --- |
+| `type` | 唯一节点类型，前端和后端都用它关联节点 |
+| `name` | 调色板显示名称 |
+| `category` | 分组名，`Custom` 会出现在自定义分组 |
+| `color` | 节点主色，例如 `#DB2777` |
+| `icon` | lucide 图标名，未知时回退为 `Box` |
+| `inputs` / `outputs` | 默认输入/输出端口数 |
+| `maxInputs` / `maxOutputs` | 可选，端口配置上限；默认 8 |
+| `fields` 或 `defaults` | 配置表单 schema，推荐数组形式 |
+| `outputLabels` / `keywords` | 可选，输出端口标签和搜索关键词 |
+
+### 配置字段类型
+
+前端支持：
+
+`text`、`textarea`、`code`、`number`、`boolean`、`select`、`json`、`password`
+
+例如：
+
+```javascript
+defaults: [
+  { name: "property", label: "Property", type: "text", defaultValue: "payload" },
+  { name: "mode", label: "Mode", type: "select", defaultValue: "fast",
+    options: [{ value: "fast", label: "Fast" }, { value: "safe", label: "Safe" }] },
+  { name: "enabled", label: "Enabled", type: "boolean", defaultValue: true }
+]
+```
+
+前端会根据 `fields` 自动渲染表单；保存时这些字段进入 `node.config`，后端在 `execute()` 中通过 `node.getConfig()` 读取。
+
+### 刷新与排查
+
+- **JavaScript 插件**：放入 `data/plugins/*.js`，点击 Runtime 面板的 **Reload plugins**，前端会重新请求 `/api/node-types`。
+- **Spring Bean**：新增或修改后重启后端。
+- **Java JAR**：放入 `data/plugins/*.jar` 后重启或 Reload。
+- 节点没出现时，先检查：
+  - `GET /api/node-types` 是否包含该 `type`；
+  - `GET /api/plugins` 中的 `status` / `warnings`；
+  - `type` 是否唯一，是否匹配 `[a-z][a-z0-9-]{1,48}`；
+  - 是否与已有节点类型冲突（冲突节点会被跳过）。
+- 自定义节点字段为空时，检查 `defaults` / `fields` 是否确实返回在 `/api/node-types` 的 `fields` 数组中。
+
 ---
 
 ## 一、JavaScript 插件

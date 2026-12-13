@@ -3,6 +3,7 @@ import { Braces, CheckCircle2, Code2, Loader2, Maximize2, TriangleAlert, Wand2 }
 import type { FieldDefinition, FlowNodeModel, NodeDefinition } from '../types';
 import { api } from '../api';
 import { cn } from '../utils';
+import { CronScheduleEditor } from './CronScheduleEditor';
 
 interface Props {
   node: FlowNodeModel;
@@ -19,6 +20,8 @@ function fieldVisible(node: FlowNodeModel, field: FieldDefinition): boolean {
       const type = String(config.payloadType ?? 'string');
       return !['timestamp', 'none'].includes(type);
     }
+    if (field.name === 'repeat') return String(config.scheduleType ?? 'interval') !== 'cron';
+    if (field.name === 'cron') return String(config.scheduleType ?? 'interval') === 'cron';
   }
   if (node.type === 'change') {
     if (field.name === 'search') return config.action === 'change';
@@ -148,6 +151,8 @@ function FieldControl({
           spellCheck={false}
           onChange={(event) => onChange(event.target.value)}
         />
+      ) : field.name === 'cron' ? (
+        <CronScheduleEditor value={String(value ?? '')} onChange={onChange} />
       ) : (
         <input
           id={id}

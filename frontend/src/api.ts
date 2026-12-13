@@ -1,4 +1,5 @@
 import type {
+  CronPreview,
   DeployResult,
   NodeCatalog,
   NodeStatus,
@@ -102,6 +103,12 @@ export const api = {
       '/api/script/validate',
       { method: 'POST', body: JSON.stringify({ code }) },
     ),
+
+  previewCron: (expression: string) =>
+    request<CronPreview>('/api/cron/preview', {
+      method: 'POST',
+      body: JSON.stringify({ expression }),
+    }),
 
   health: () => request<{ status: string; deployed: boolean; uptimeMs: number }>('/api/health'),
 };

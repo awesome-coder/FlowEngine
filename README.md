@@ -217,6 +217,42 @@ return msg;
 - 如果希望每个输入消息独立执行，将 `Input mode` 改为 `Each message separately`。
 - 超时时间可在 Function 节点属性中通过 `Combine timeout (ms)` 调整。
 
+## Inject 的 Cron 定时
+
+Inject 的 **Schedule** 支持两种模式：
+
+- **Repeat every N seconds**：原有的固定间隔模式。
+- **Cron / calendar schedule**：按日历时间运行，例如每天 09:00、工作日 09:00、每月 1 日。
+
+选择 Cron 后，Inspector 会显示一个友好的可视化编辑器，不需要先记住 Cron 语法：
+
+- **常用预设**：每分钟、每小时、每天 09:00、工作日 09:00、每周一 09:00、每月 1 日 09:00。
+- **运行频率**：每隔几分钟、每隔几小时、每天、每周、每月。
+- 每周模式可以直接点选星期几；每月模式直接选择日期。
+- 编辑器会实时显示生成的 Cron 表达式、中文说明和接下来 3 次运行时间。
+- 高级用户可以切换到 **高级：直接填写 Cron**，使用标准 5 段表达式：
+
+```text
+分钟 小时 日 月 星期
+0    9    *  *  1,2,3,4,5
+```
+
+例如：
+
+- `0 9 * * *`：每天 09:00
+- `0 9 * * 1,2,3,4,5`：工作日 09:00
+- `*/15 * * * *`：每 15 分钟
+- `0 9 1 * *`：每月 1 日 09:00
+
+说明：
+
+- 时区使用应用服务器本地时区。
+- 非法 Cron 会在部署时被拒绝，并在编辑器内提前提示错误。
+- 重新部署会取消旧部署的 Cron 定时器，不会重复触发。
+- “Send once on deploy” 仍然可用：勾选后部署时会立即发送一次，然后继续按 Cron 计划执行。
+
+![Inject cron schedule](docs/cron-inject.png)
+
 ## HTTP API 与工作流端点
 
 工作流内的 HTTP In 节点挂载在 `/hook` 下：
@@ -241,6 +277,7 @@ HTTP In /ingest ──► Change ──► MQTT Out (flowengine/out)
 | PUT | `/api/workspace` | 保存草稿 |
 | POST | `/api/workspace/deploy` | 保存并部署 |
 | POST | `/api/flows/{flowId}/nodes/{nodeId}/trigger` | 触发 Inject 等节点 |
+| POST | `/api/cron/preview` | 校验 Cron 并返回接下来 3 次运行时间 |
 | GET | `/api/runtime/status` | 部署、消息数、错误、端点、客户端 |
 | GET | `/api/runtime/debug?limit=100` | 最近的 Debug 历史 |
 | DELETE | `/api/runtime/debug` | 清空 Debug 历史 |

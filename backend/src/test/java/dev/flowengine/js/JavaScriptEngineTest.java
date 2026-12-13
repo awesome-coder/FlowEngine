@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -121,6 +122,8 @@ class JavaScriptEngineTest {
                   name: "Test Plugin",
                   inputs: 1,
                   outputs: 1,
+                  outputLabels: ["out"],
+                  keywords: ["test", "metadata"],
                   defaults: [{ name: "prefix", type: "text", defaultValue: ">>" }],
                   execute: function(msg, config) {
                     msg.payload = config.prefix + msg.payload;
@@ -131,6 +134,11 @@ class JavaScriptEngineTest {
         Map<String, Object> metadata = engine.readPlugin(source, "test.js");
         assertEquals("test-plugin", metadata.get("type"));
         assertEquals("Test Plugin", metadata.get("name"));
+        assertInstanceOf(java.util.List.class, metadata.get("defaults"),
+                () -> "defaults=" + metadata.get("defaults") + " class="
+                        + (metadata.get("defaults") == null ? "null" : metadata.get("defaults").getClass().getName()));
+        assertInstanceOf(java.util.List.class, metadata.get("outputLabels"));
+        assertTrue(metadata.get("defaults") instanceof java.util.List<?> list && list.size() == 1);
 
         TestHost host = new TestHost();
         Object returned = engine.executePlugin(source, "test-plugin", Map.of("payload", "ok"), Map.of("prefix", ">>"), host);

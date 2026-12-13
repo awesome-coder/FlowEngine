@@ -142,6 +142,15 @@ export interface NodeCatalog {
   warnings: string[];
 }
 
+export interface CronPreview {
+  valid: boolean;
+  expression: string;
+  normalized?: string | null;
+  timezone: string;
+  next: string[];
+  error?: string | null;
+}
+
 export interface RuntimeEvent {
   type: string;
   timestamp: number;

@@ -463,7 +463,6 @@ public class JavaScriptEngine {
             }
             return d;
         }
-        if (value instanceof CharSequence chars) return chars.toString();
         if (value instanceof NativeArray array) {
             List<Object> list = new ArrayList<>();
             for (int i = 0; i < array.getLength(); i++) list.add(fromJs(array.get(i, array)));
@@ -474,6 +473,17 @@ public class JavaScriptEngine {
             map.forEach((key, item) -> result.put(String.valueOf(key), fromJs(item)));
             return result;
         }
+        if (value instanceof Iterable<?> iterable) {
+            List<Object> list = new ArrayList<>();
+            iterable.forEach(item -> list.add(fromJs(item)));
+            return list;
+        }
+        if (value instanceof Object[] array) {
+            List<Object> list = new ArrayList<>(array.length);
+            for (Object item : array) list.add(fromJs(item));
+            return list;
+        }
+        if (value instanceof CharSequence chars) return chars.toString();
         if (value instanceof Scriptable scriptable) {
             String className = scriptable.getClassName();
             if ("Date".equals(className)) return Context.toString(value);

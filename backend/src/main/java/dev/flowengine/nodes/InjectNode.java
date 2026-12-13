@@ -21,10 +21,10 @@ public class InjectNode implements NodeModule {
             .color("#F59E0B")
             .icon("zap")
             .badge("IN")
-            .description("Start a flow manually, on deploy, or on a repeating interval.")
+            .description("Start a flow manually, on deploy, on an interval, or on a cron schedule.")
             .inputs(0)
             .outputs(1)
-            .keywords("start", "trigger", "timer", "schedule")
+            .keywords("start", "trigger", "timer", "schedule", "cron")
             .fields(
                     FieldDefinition.select("payloadType", "Payload", "string",
                             FieldOption.of("string", "String"),
@@ -41,11 +41,19 @@ public class InjectNode implements NodeModule {
                             .defaultValue("")
                             .placeholder("Optional msg.topic")
                             .build(),
+                    FieldDefinition.select("scheduleType", "Schedule", "interval",
+                            FieldOption.of("interval", "Repeat every N seconds"),
+                            FieldOption.of("cron", "Cron / calendar schedule")),
                     FieldDefinition.builder("repeat", "Repeat every (seconds)", "number")
                             .defaultValue(0)
                             .min(0d)
                             .max(86400d)
-                            .help("0 disables the interval. Increments start when the flow is deployed.")
+                            .help("0 disables the interval. Used when Schedule is set to interval.")
+                            .build(),
+                    FieldDefinition.builder("cron", "Cron schedule", "text")
+                            .defaultValue("0 9 * * *")
+                            .placeholder("0 9 * * 1-5")
+                            .help("Use the friendly builder. Advanced syntax uses 5 fields: minute hour day month weekday.")
                             .build(),
                     FieldDefinition.bool("once", "Send once on deploy", false)
             )
