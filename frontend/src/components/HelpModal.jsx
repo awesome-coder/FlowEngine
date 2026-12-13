@@ -2,9 +2,6 @@ import { useState } from 'react';
 import { BookOpen, Boxes, Braces, Check, Copy, ExternalLink, Puzzle, Rocket, Terminal, Wrench } from 'lucide-react';
 import { Modal } from './Modal';
 import { cn } from '../utils';
-
-type HelpTab = 'start' | 'javascript' | 'extend';
-
 const JS_SNIPPET = `const name = msg.payload?.name ?? "world";
 
 msg.topic = "greeting";
@@ -15,7 +12,6 @@ msg.payload = {
 
 node.status({ fill: "green", shape: "dot", text: "sent" });
 return msg;`;
-
 const SEND_SNIPPET = `// Send to a specific output
 node.send(msg, 0);
 
@@ -26,7 +22,6 @@ node.send([msgA, msgB]);
 context.set("counter", (context.get("counter") || 0) + 1);
 flow.set("lastUser", msg.payload.id);
 global.set("startedAt", Date.now());`;
-
 const PLUGIN_SNIPPET = `// data/plugins/compact.js
 module.exports = {
   type: "compact",
@@ -46,7 +41,6 @@ module.exports = {
     return msg;
   }
 };`;
-
 const JAVA_SNIPPET = `@Component
 public class SlugifyNode implements NodeModule {
 
@@ -68,48 +62,35 @@ public class SlugifyNode implements NodeModule {
     ctx.send(msg);
   }
 }`;
-
-export function HelpModal({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState<HelpTab>('start');
-
-  return (
-    <Modal
-      title="FlowEngine field guide"
-      subtitle="Everything you need to build, run and extend visual flows."
-      icon="sparkles"
-      accent="#6366F1"
-      size="xl"
-      onClose={onClose}
-      footer={
-        <>
+export function HelpModal({ onClose }) {
+    const [tab, setTab] = useState('start');
+    return (<Modal title="FlowEngine field guide" subtitle="Everything you need to build, run and extend visual flows." icon="sparkles" accent="#6366F1" size="xl" onClose={onClose} footer={<>
           <span className="modal-footer-note">
-            <BookOpen size={13} /> Docs live in README.md and docs/PLUGIN_API.md
+            <BookOpen size={13}/> Docs live in README.md and docs/PLUGIN_API.md
           </span>
-          <span className="modal-footer-spacer" />
+          <span className="modal-footer-spacer"/>
           <button type="button" className="button button-primary" onClick={onClose}>
             Got it
           </button>
-        </>
-      }
-    >
+        </>}>
       <div className="help-layout">
         <nav className="help-nav">
           <button type="button" className={cn(tab === 'start' && 'help-nav-active')} onClick={() => setTab('start')}>
-            <Rocket size={15} />
+            <Rocket size={15}/>
             <span>
               <strong>Getting started</strong>
               <small>Build your first flow</small>
             </span>
           </button>
           <button type="button" className={cn(tab === 'javascript' && 'help-nav-active')} onClick={() => setTab('javascript')}>
-            <Braces size={15} />
+            <Braces size={15}/>
             <span>
               <strong>JavaScript</strong>
               <small>Function node API</small>
             </span>
           </button>
           <button type="button" className={cn(tab === 'extend' && 'help-nav-active')} onClick={() => setTab('extend')}>
-            <Puzzle size={15} />
+            <Puzzle size={15}/>
             <span>
               <strong>Extend</strong>
               <small>Java & JS modules</small>
@@ -121,30 +102,27 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
           {tab === 'start' ? <StartHelp /> : tab === 'javascript' ? <JavaScriptHelp /> : <ExtendHelp />}
         </div>
       </div>
-    </Modal>
-  );
+    </Modal>);
 }
-
 function StartHelp() {
-  return (
-    <div className="help-section">
+    return (<div className="help-section">
       <h2>From canvas to live automation in three steps.</h2>
       <div className="step-grid">
         <div className="step-card">
           <span className="step-number">01</span>
-          <Boxes size={19} />
+          <Boxes size={19}/>
           <h3>Add and wire nodes</h3>
           <p>Drag from the palette, then drag from a right-side port into the next node's left port.</p>
         </div>
         <div className="step-card">
           <span className="step-number">02</span>
-          <Rocket size={19} />
+          <Rocket size={19}/>
           <h3>Deploy the workspace</h3>
           <p>The Java runtime compiles all flows into an immutable deployment and starts HTTP endpoints.</p>
         </div>
         <div className="step-card">
           <span className="step-number">03</span>
-          <Terminal size={19} />
+          <Terminal size={19}/>
           <h3>Trigger and observe</h3>
           <p>Press play on an Inject node or call /hook/hello, then watch the Debug panel stream results.</p>
         </div>
@@ -152,16 +130,16 @@ function StartHelp() {
 
       <h3 className="help-subhead">Keyboard shortcuts</h3>
       <div className="shortcut-grid">
-        <Shortcut keys="Ctrl / ⌘ + S" label="Save draft" />
-        <Shortcut keys="Ctrl / ⌘ + Enter" label="Deploy workspace" />
-        <Shortcut keys="Delete / Backspace" label="Delete selection" />
-        <Shortcut keys="Ctrl / ⌘ + Z" label="Undo last change" />
-        <Shortcut keys="Ctrl / ⌘ + Shift + Z" label="Redo" />
-        <Shortcut keys="Double-click node" label="Open full node editor" />
+        <Shortcut keys="Ctrl / ⌘ + S" label="Save draft"/>
+        <Shortcut keys="Ctrl / ⌘ + Enter" label="Deploy workspace"/>
+        <Shortcut keys="Delete / Backspace" label="Delete selection"/>
+        <Shortcut keys="Ctrl / ⌘ + Z" label="Undo last change"/>
+        <Shortcut keys="Ctrl / ⌘ + Shift + Z" label="Redo"/>
+        <Shortcut keys="Double-click node" label="Open full node editor"/>
       </div>
 
       <div className="help-callout">
-        <Wrench size={16} />
+        <Wrench size={16}/>
         <div>
           <strong>HTTP endpoints are mounted under /hook</strong>
           <p>
@@ -170,20 +148,17 @@ function StartHelp() {
           </p>
         </div>
       </div>
-    </div>
-  );
+    </div>);
 }
-
 function JavaScriptHelp() {
-  return (
-    <div className="help-section">
+    return (<div className="help-section">
       <h2>Write behavior, not boilerplate.</h2>
       <p className="help-lede">
         Function nodes execute JavaScript inside the Spring Boot process using Rhino. Messages are plain JSON objects;
         no Node.js sidecar is required.
       </p>
-      <CodeBlock title="Transform a message" code={JS_SNIPPET} />
-      <CodeBlock title="Send, fan-out and persist state" code={SEND_SNIPPET} />
+      <CodeBlock title="Transform a message" code={JS_SNIPPET}/>
+      <CodeBlock title="Send, fan-out and persist state" code={SEND_SNIPPET}/>
       <div className="help-table">
         <div>
           <code>msg</code>
@@ -219,7 +194,7 @@ function JavaScriptHelp() {
         </div>
       </div>
       <div className="help-callout help-callout-amber">
-        <Terminal size={16} />
+        <Terminal size={16}/>
         <div>
           <strong>Execution guardrails</strong>
           <p>
@@ -228,13 +203,10 @@ function JavaScriptHelp() {
           </p>
         </div>
       </div>
-    </div>
-  );
+    </div>);
 }
-
 function ExtendHelp() {
-  return (
-    <div className="help-section">
+    return (<div className="help-section">
       <h2>Two ways to add a node type.</h2>
       <p className="help-lede">
         JavaScript plugins are hot-loaded from <code>data/plugins/*.js</code>. Java modules implement the same
@@ -245,22 +217,22 @@ function ExtendHelp() {
         <div className="extension-card">
           <span className="extension-badge">Fast path</span>
           <h3>
-            <Puzzle size={17} /> JavaScript plugin
+            <Puzzle size={17}/> JavaScript plugin
           </h3>
           <p>Drop a file, reload plugins, then deploy. Perfect for glue logic and message transforms.</p>
         </div>
         <div className="extension-card">
           <span className="extension-badge extension-badge-java">JVM path</span>
           <h3>
-            <Boxes size={17} /> Java node module
+            <Boxes size={17}/> Java node module
           </h3>
           <p>Full access to Spring services, connection pools and the typed runtime context. Package it as a Spring bean or a ServiceLoader JAR.</p>
         </div>
       </div>
-      <CodeBlock title="Drop-in JavaScript plugin" code={PLUGIN_SNIPPET} />
-      <CodeBlock title="Java extension point" code={JAVA_SNIPPET} />
+      <CodeBlock title="Drop-in JavaScript plugin" code={PLUGIN_SNIPPET}/>
+      <CodeBlock title="Java extension point" code={JAVA_SNIPPET}/>
       <div className="help-callout">
-        <ExternalLink size={16} />
+        <ExternalLink size={16}/>
         <div>
           <strong>Full schema reference</strong>
           <p>
@@ -269,41 +241,35 @@ function ExtendHelp() {
           </p>
         </div>
       </div>
-    </div>
-  );
+    </div>);
 }
-
-function Shortcut({ keys, label }: { keys: string; label: string }) {
-  return (
-    <div className="shortcut">
+function Shortcut({ keys, label }) {
+    return (<div className="shortcut">
       <kbd>{keys}</kbd>
       <span>{label}</span>
-    </div>
-  );
+    </div>);
 }
-
-function CodeBlock({ title, code }: { title: string; code: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1400);
-    } catch {
-      setCopied(false);
-    }
-  };
-  return (
-    <div className="help-code">
+function CodeBlock({ title, code }) {
+    const [copied, setCopied] = useState(false);
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(code);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1400);
+        }
+        catch {
+            setCopied(false);
+        }
+    };
+    return (<div className="help-code">
       <div className="help-code-head">
         <span>{title}</span>
         <button type="button" onClick={copy}>
-          {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Copied' : 'Copy'}
+          {copied ? <Check size={12}/> : <Copy size={12}/>} {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
       <pre>
         <code>{code}</code>
       </pre>
-    </div>
-  );
+    </div>);
 }

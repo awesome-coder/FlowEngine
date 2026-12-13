@@ -20,14 +20,14 @@ FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：React 负�
   - 将 `.js` 文件放入 `data/plugins`，点击 Reload 即热加载新节点。
   - Java 类实现 `NodeModule` 并在 Spring 容器中注册。
   - 也可以把 Java 节点打成 JAR，通过 `META-INF/services` 放入 `data/plugins` 动态加载。
-- **工程化**：`mvn test`（JUnit 5）、TypeScript 严格模式、Vite 生产构建、Maven Wrapper、一键启动脚本。
+- **工程化**：`mvn test`（JUnit 5）、React JSX / JavaScript、Vite 生产构建、Maven Wrapper、一键启动脚本。
 - **演示数据**：内置三条示例 Flow，覆盖 Function、HTTP 和 JavaScript 插件。
 
 ## 技术栈
 
 | 层 | 技术 |
 | --- | --- |
-| 前端 | React 19、TypeScript、Vite、@xyflow/react、lucide-react |
+| 前端 | React 19、JavaScript / JSX、Vite、@xyflow/react、lucide-react |
 | 后端 | Java 21+、Spring Boot 3.5、Spring Web / WebSocket |
 | 脚本 | Mozilla Rhino 1.9（JVM 内嵌 JavaScript） |
 | MQTT | Eclipse Paho MQTT v3（MQTT 3.1.1） |
