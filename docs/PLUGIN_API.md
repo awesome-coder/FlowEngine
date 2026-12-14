@@ -474,9 +474,8 @@ Copy-Item target\flowengine-demo-nodes-1.0.0.jar ..\data\plugins\
 cd backend
 .\mvnw.cmd test
 
-# 前端类型检查与构建
+# 前端构建
 cd ..\frontend
-npm.cmd run typecheck
 npm.cmd run build
 ```
 

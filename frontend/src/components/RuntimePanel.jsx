@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Activity, ArrowUpRight, Clock3, Copy, Cpu, ExternalLink, Gauge, PlugZap, Puzzle, RefreshCw, Server, Square, TriangleAlert, Zap, } from 'lucide-react';
+import { Alert, Button, Descriptions, Empty, Flex, Space, Statistic, Tag, Tooltip } from 'antd';
+import { ApiOutlined, ClockCircleOutlined, CloudServerOutlined, CopyOutlined, DashboardOutlined, DisconnectOutlined, LineChartOutlined, LinkOutlined, LoadingOutlined, ReloadOutlined, RocketOutlined, ThunderboltOutlined, WarningOutlined } from '@ant-design/icons';
 import { endpointUrl } from '../api';
 import { formatDate, formatNumber, formatUptime } from '../utils';
-import { Badge, Spinner } from './Primitives';
-export function RuntimePanel({ snapshot, catalog, plugins, pluginDirectory, reloading, onReloadPlugins, onStop, onOpenHelp, }) {
+
+export function RuntimePanel({ snapshot, catalog, plugins, pluginDirectory, reloading, onReloadPlugins, onStop, onOpenHelp }) {
     const [copied, setCopied] = useState(null);
     const copy = async (url) => {
         try {
@@ -21,66 +22,47 @@ export function RuntimePanel({ snapshot, catalog, plugins, pluginDirectory, relo
       <div className={`runtime-hero ${deployed ? 'runtime-hero-live' : 'runtime-hero-idle'}`}>
         <div className="runtime-hero-top">
           <span className="runtime-hero-icon">
-            <Server size={18}/>
+            <CloudServerOutlined/>
           </span>
           <div>
             <strong>{deployed ? 'Runtime is live' : 'Runtime is idle'}</strong>
             <span>
               {deployed
-            ? `Deployment #${snapshot?.deploymentId} · started ${formatDate(snapshot?.deployedAt ?? 0)}`
-            : 'Deploy a flow to start processing messages.'}
+                ? `Deployment #${snapshot?.deploymentId} · started ${formatDate(snapshot?.deployedAt ?? 0)}`
+                : 'Deploy a flow to start processing messages.'}
             </span>
           </div>
-          <span className={`runtime-pulse ${deployed ? 'runtime-pulse-on' : ''}`}>
-            <span />
+          <Tag color={deployed ? 'green' : 'default'} variant="filled" className="runtime-pulse">
             {deployed ? 'LIVE' : 'OFF'}
-          </span>
+          </Tag>
         </div>
         <div className="runtime-stats">
-          <div>
-            <span>Flows</span>
-            <strong>{snapshot?.flows ?? 0}</strong>
-          </div>
-          <div>
-            <span>Nodes</span>
-            <strong>{snapshot?.nodes ?? 0}</strong>
-          </div>
-          <div>
-            <span>Messages</span>
-            <strong>{formatNumber(snapshot?.messagesProcessed)}</strong>
-          </div>
-          <div>
-            <span>Errors</span>
-            <strong className={snapshot?.errors ? 'runtime-errors' : ''}>{formatNumber(snapshot?.errors)}</strong>
-          </div>
+          <Statistic title="Flows" value={snapshot?.flows ?? 0} prefix={<DashboardOutlined/>}/>
+          <Statistic title="Nodes" value={snapshot?.nodes ?? 0} prefix={<ThunderboltOutlined/>}/>
+          <Statistic title="Messages" value={formatNumber(snapshot?.messagesProcessed)} prefix={<LineChartOutlined/>}/>
+          <Statistic title="Errors" value={formatNumber(snapshot?.errors)} prefix={<WarningOutlined/>} styles={{ content: { color: snapshot?.errors ? '#dc2626' : undefined } }}/>
         </div>
-        <div className="runtime-meta">
-          <span>
-            <Clock3 size={12}/> Uptime {formatUptime(snapshot?.uptimeMs ?? 0)}
-          </span>
-          <span>
-            <Activity size={12}/> Error rate {errorRate.toFixed(1)}%
-          </span>
-          <span>
-            <Cpu size={12}/> Java 25 · Spring Boot 3.5
-          </span>
-        </div>
+        <Space wrap className="runtime-meta">
+          <span><ClockCircleOutlined/> Uptime {formatUptime(snapshot?.uptimeMs ?? 0)}</span>
+          <span><LineChartOutlined/> Error rate {errorRate.toFixed(1)}%</span>
+          <span><CloudServerOutlined/> Java 25 · Spring Boot 3.5</span>
+        </Space>
       </div>
 
       <section className="runtime-section">
         <div className="runtime-section-head">
           <div>
             <h3>
-              <PlugZap size={15}/> HTTP endpoints
+              <ApiOutlined/> HTTP endpoints
             </h3>
             <p>Mounted under <code>/hook</code> and ready for requests.</p>
           </div>
-          <Badge tone={snapshot?.endpoints ? 'green' : 'neutral'}>{snapshot?.endpoints ?? 0}</Badge>
+          <Tag color={snapshot?.endpoints ? 'green' : 'default'} variant="filled">{snapshot?.endpoints ?? 0}</Tag>
         </div>
-        {snapshot?.endpointList?.length ? (<div className="endpoint-list">
+        {snapshot?.endpointList?.length ? (<Flex vertical gap={5} className="endpoint-list">
             {snapshot.endpointList.map((endpoint) => (<div className="endpoint-card" key={`${endpoint.flowId}-${endpoint.nodeId}`}>
                 <div className="endpoint-head">
-                  <span className={`method-badge method-${endpoint.method.toLowerCase()}`}>{endpoint.method}</span>
+                  <Tag color={endpoint.method === 'GET' ? 'blue' : 'purple'} variant="filled">{endpoint.method}</Tag>
                   <code>{endpointUrl(endpoint.url)}</code>
                 </div>
                 <div className="endpoint-meta">
@@ -89,47 +71,35 @@ export function RuntimePanel({ snapshot, catalog, plugins, pluginDirectory, relo
                   <span>{endpoint.nodeName}</span>
                 </div>
                 <div className="endpoint-actions">
-                  <button type="button" onClick={() => copy(endpoint.url)}>
-                    <Copy size={12}/> {copied === endpoint.url ? 'Copied' : 'Copy'}
-                  </button>
-                  <a href={endpoint.url} target="_blank" rel="noreferrer">
-                    <ExternalLink size={12}/> Open
-                  </a>
+                  <Button size="small" type="text" icon={<CopyOutlined/>} onClick={() => copy(endpoint.url)}>
+                    {copied === endpoint.url ? 'Copied' : 'Copy'}
+                  </Button>
+                  <Button size="small" type="link" icon={<LinkOutlined/>} href={endpoint.url} target="_blank">Open</Button>
                 </div>
               </div>))}
-          </div>) : (<div className="runtime-empty">
-            <ArrowUpRight size={17}/>
-            <span>No HTTP In nodes are deployed. Add one to expose an API endpoint.</span>
-          </div>)}
+          </Flex>) : (<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No HTTP In nodes are deployed. Add one to expose an API endpoint."/>)}
       </section>
 
       <section className="runtime-section">
         <div className="runtime-section-head">
           <div>
             <h3>
-              <Puzzle size={15}/> Node extensions
+              <ThunderboltOutlined/> Node extensions
             </h3>
             <p>
-              <strong>{catalog?.count ?? 0}</strong> types in the palette · JavaScript and Java plugins are loaded from
-              disk.
+              <strong>{catalog?.count ?? 0}</strong> types in the palette · JavaScript and Java plugins are loaded from disk.
             </p>
           </div>
-          <button type="button" className="runtime-reload" onClick={onReloadPlugins} disabled={reloading}>
-            {reloading ? <Spinner size={12}/> : <RefreshCw size={12}/>}
+          <Button size="small" icon={reloading ? <LoadingOutlined spin/> : <ReloadOutlined/>} onClick={onReloadPlugins} disabled={reloading} loading={reloading}>
             {reloading ? 'Reloading' : 'Reload'}
-          </button>
+          </Button>
         </div>
 
-        <div className="plugin-directory">
-          <span>Plugin directory</span>
-          <code>{pluginDirectory || 'data/plugins'}</code>
-        </div>
+        <Alert className="plugin-directory" type="info" showIcon title={<Space><span>Plugin directory</span><code>{pluginDirectory || 'data/plugins'}</code></Space>}/>
 
-        {plugins.length ? (<div className="plugin-list">
+        {plugins.length ? (<Flex vertical gap={4} className="plugin-list">
             {plugins.map((plugin) => (<div className="plugin-row" key={plugin.file}>
-                <span className={`plugin-status ${plugin.status === 'loaded' ? 'plugin-status-ok' : 'plugin-status-error'}`}>
-                  {plugin.status === 'loaded' ? <Zap size={11}/> : <TriangleAlert size={11}/>}
-                </span>
+                <Tag color={plugin.status === 'loaded' ? 'green' : 'red'} variant="filled" icon={plugin.status === 'loaded' ? <ThunderboltOutlined/> : <WarningOutlined/>}>{plugin.status}</Tag>
                 <div>
                   <strong>{plugin.name ?? plugin.type ?? plugin.file}</strong>
                   <span>
@@ -137,51 +107,35 @@ export function RuntimePanel({ snapshot, catalog, plugins, pluginDirectory, relo
                   </span>
                   {plugin.error ? <em>{plugin.error}</em> : null}
                 </div>
-                <Badge tone={plugin.status === 'loaded' ? 'green' : 'red'}>{plugin.status}</Badge>
               </div>))}
-          </div>) : (<div className="runtime-empty">
-            <Puzzle size={17}/>
-            <span>Drop a .js file into the plugin directory and reload.</span>
-          </div>)}
+          </Flex>) : (<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Drop a .js file into the plugin directory and reload."/>)}
       </section>
 
       <section className="runtime-section runtime-section-compact">
         <div className="runtime-section-head">
           <div>
             <h3>
-              <Gauge size={15}/> Deployment health
+              <DashboardOutlined/> Deployment health
             </h3>
             <p>Runtime errors surface in the Debug panel instantly.</p>
           </div>
         </div>
-        <dl className="runtime-health">
-          <div>
-            <dt>Deployments</dt>
-            <dd>{snapshot?.deployments ?? 0}</dd>
-          </div>
-          <div>
-            <dt>Connected editors</dt>
-            <dd>{snapshot?.connectedClients ?? 0}</dd>
-          </div>
-          <div>
-            <dt>Warnings</dt>
-            <dd>{snapshot?.warnings?.length ?? 0}</dd>
-          </div>
-        </dl>
-        {snapshot?.warnings?.length ? (<ul className="runtime-warnings">
-            {snapshot.warnings.map((warning) => (<li key={warning}>
-                <TriangleAlert size={12}/> {warning}
-              </li>))}
-          </ul>) : null}
+        <Descriptions className="runtime-health" size="small" column={1} items={[
+            { key: 'deployments', label: 'Deployments', children: snapshot?.deployments ?? 0 },
+            { key: 'clients', label: 'Connected editors', children: snapshot?.connectedClients ?? 0 },
+            { key: 'warnings', label: 'Warnings', children: snapshot?.warnings?.length ?? 0 },
+        ]}/>
+        {snapshot?.warnings?.length ? (<Space direction="vertical" className="runtime-warnings" size={6}>
+            {snapshot.warnings.map((warning) => (<Alert key={warning} type="warning" showIcon title={warning}/>))}
+          </Space>) : null}
       </section>
 
       <div className="runtime-actions">
-        <button type="button" className="runtime-stop" onClick={onStop} disabled={!deployed}>
-          <Square size={12}/> Stop runtime
-        </button>
-        <button type="button" className="runtime-docs" onClick={onOpenHelp}>
-          Extension guide <ArrowUpRight size={12}/>
-        </button>
+        <Tooltip title={!deployed ? 'Deploy a flow first' : undefined}>
+          <Button danger icon={<DisconnectOutlined/>} onClick={onStop} disabled={!deployed}>Stop runtime</Button>
+        </Tooltip>
+        <Button type="link" icon={<RocketOutlined/>} onClick={onOpenHelp}>Extension guide</Button>
       </div>
     </div>);
 }
+

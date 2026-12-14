@@ -1,4 +1,4 @@
-import { ArrowDownUp, Box, Braces, Bug, CaseUpper, Clock3, CloudUpload, Code2, FileCode2, GitBranch, Globe2, MessageSquareText, Puzzle, RadioTower, Reply, Send, SlidersHorizontal, Sparkles, StickyNote, TextSearch, TriangleAlert, Type, Webhook, Zap, } from 'lucide-react';
+import { ArrowDownUp, Box, Braces, Bug, Calculator, CaseUpper, Clock3, CloudUpload, Code2, FileCode2, GitBranch, Globe2, MessageSquareText, Puzzle, RadioTower, Reply, Send, SlidersHorizontal, Sparkles, StickyNote, TextSearch, TriangleAlert, Type, Webhook, Zap } from 'lucide-react';
 const ICONS = {
     zap: Zap,
     globe: Globe2,
@@ -27,6 +27,7 @@ const ICONS = {
     'alert-triangle': TriangleAlert,
     'radio-tower': RadioTower,
     'cloud-upload': CloudUpload,
+    calculator: Calculator,
 };
 export function iconFor(name) {
     if (!name)

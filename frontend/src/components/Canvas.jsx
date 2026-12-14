@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Background, BackgroundVariant, Handle, MiniMap, Panel, Position, ReactFlow, getBezierPath, useReactFlow, useUpdateNodeInternals, } from '@xyflow/react';
+import { Background, BackgroundVariant, Handle, MiniMap, Panel, Position, ReactFlow, getBezierPath, useReactFlow, useUpdateNodeInternals } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Crosshair, Maximize2, Minus, MousePointer2, Play, Plus, Sparkles, Workflow, } from 'lucide-react';
+import { Button, Tag, Tooltip } from 'antd';
+import { Crosshair, Maximize2, Minus, MousePointer2, Play, Plus, Sparkles, Workflow } from 'lucide-react';
 import { cn, effectiveInputs, effectiveOutputs, nodeStatusColor, summarizeNode } from '../utils';
 import { iconFor } from '../icons';
 const nodeTypes = { flowNode: FlowNodeCard };
@@ -171,33 +172,32 @@ export function Canvas({ flow, definitions, statuses, activeNodes, selectedNodeI
             </span>
           </div>
           <span className={cn('canvas-live', deployed ? 'canvas-live-on' : 'canvas-live-off')}>
-            <span />
-            {deployed ? 'Live' : 'Draft'}
+            <Tag color={deployed ? 'green' : 'default'} variant="filled">{deployed ? 'Live' : 'Draft'}</Tag>
           </span>
         </Panel>
 
         <Panel position="top-right" className="canvas-panel canvas-tools">
-          <button type="button" title="Fit to view" onClick={() => fitView({ padding: 0.22, duration: 350, maxZoom: 1.05 })}>
-            <Maximize2 size={14}/>
-          </button>
+          <Tooltip title="Fit to view">
+            <Button type="text" size="small" icon={<Maximize2 size={14}/>} onClick={() => fitView({ padding: 0.22, duration: 350, maxZoom: 1.05 })}/>
+          </Tooltip>
           <span className="canvas-tools-divider"/>
-          <button type="button" title="Zoom out" onClick={() => {
-            zoomOut({ duration: 180 });
-            setViewportZoom(getViewport().zoom);
-        }}>
-            <Minus size={14}/>
-          </button>
+          <Tooltip title="Zoom out">
+            <Button type="text" size="small" icon={<Minus size={14}/>} onClick={() => {
+                zoomOut({ duration: 180 });
+                setViewportZoom(getViewport().zoom);
+            }}/>
+          </Tooltip>
           <span className="canvas-zoom">{Math.round(viewportZoom * 100)}%</span>
-          <button type="button" title="Zoom in" onClick={() => {
-            zoomIn({ duration: 180 });
-            setViewportZoom(getViewport().zoom);
-        }}>
-            <Plus size={14}/>
-          </button>
+          <Tooltip title="Zoom in">
+            <Button type="text" size="small" icon={<Plus size={14}/>} onClick={() => {
+                zoomIn({ duration: 180 });
+                setViewportZoom(getViewport().zoom);
+            }}/>
+          </Tooltip>
           <span className="canvas-tools-divider"/>
-          <button type="button" title="Center canvas" onClick={() => fitView({ padding: 0.28, duration: 350, maxZoom: 1 })}>
-            <Crosshair size={14}/>
-          </button>
+          <Tooltip title="Center canvas">
+            <Button type="text" size="small" icon={<Crosshair size={14}/>} onClick={() => fitView({ padding: 0.28, duration: 350, maxZoom: 1 })}/>
+          </Tooltip>
         </Panel>
 
         {!hasNodes ? (<div className="canvas-empty">
@@ -277,12 +277,12 @@ function FlowNodeCard({ data, selected }) {
         {status?.text ? (<span className="flow-node-statelabel" title={status.text}>
             {status.text}
           </span>) : null}
-        {model.type === 'inject' ? (<button type="button" className="node-trigger" title={deployed ? 'Trigger this inject node' : 'Deploy the workspace first'} disabled={!deployed} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => {
+        {model.type === 'inject' ? (<Tooltip title={deployed ? 'Trigger this inject node' : 'Deploy the workspace first'}>
+            <Button type="primary" shape="circle" size="small" className="node-trigger" icon={<Play size={11} fill="currentColor"/>} disabled={!deployed} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => {
                 event.stopPropagation();
                 onTrigger(model.id);
-            }}>
-            <Play size={11} fill="currentColor"/>
-          </button>) : null}
+            }} aria-label="Trigger inject node"/>
+          </Tooltip>) : null}
       </div>
 
       {Array.from({ length: inputs }, (_, index) => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
-import { AlertTriangle, RefreshCw, Workflow } from 'lucide-react';
+import { RefreshCw, Workflow } from 'lucide-react';
+import { App as AntdApp, Button, Layout, Result, Spin } from 'antd';
 import { ApiError, api } from './api';
 import { useRuntimeSocket } from './useRuntimeSocket';
 import { deepClone, defaultConfig, effectiveInputs, effectiveOutputs, isTextTarget, uid } from './utils';
@@ -13,7 +14,6 @@ import { Inspector } from './components/Inspector';
 import { DebugPanel } from './components/DebugPanel';
 import { RuntimePanel } from './components/RuntimePanel';
 import { StatusBar } from './components/StatusBar';
-import { ToastStack } from './components/ToastStack';
 import { NodeSettingsModal } from './components/NodeSettingsModal';
 import { HelpModal } from './components/HelpModal';
 import { ImportExportModal } from './components/ImportExportModal';
@@ -45,7 +45,7 @@ export default function App() {
     const [pluginDirectory, setPluginDirectory] = useState('');
     const [modal, setModal] = useState(null);
     const [confirm, setConfirm] = useState(null);
-    const [toasts, setToasts] = useState([]);
+    const { message: messageApi } = AntdApp.useApp();
     const historyRef = useRef({ past: [], future: [] });
     const definitions = useMemo(() => {
         const map = {};
@@ -86,13 +86,14 @@ export default function App() {
     const selectedDefinition = selectedNode ? definitions[selectedNode.type] ?? null : null;
     const selectedLabel = selectedNode?.name ?? (selectedEdge ? 'Wire selected' : null);
     const deployed = snapshot?.deployed ?? false;
-    const addToast = useCallback((kind, title, message) => {
-        const id = uid();
-        setToasts((current) => [...current.slice(-3), { id, kind, title, message }]);
-        window.setTimeout(() => {
-            setToasts((current) => current.filter((toast) => toast.id !== id));
-        }, 5200);
-    }, []);
+    const addToast = useCallback((kind, title, detail) => {
+        const type = kind === 'success' ? 'success' : kind === 'error' ? 'error' : kind === 'warning' ? 'warning' : 'info';
+        messageApi.open({
+            type,
+            content: detail ? `${title} — ${detail}` : title,
+            duration: 4,
+        });
+    }, [messageApi]);
     const describeError = (error) => {
         if (error instanceof ApiError) {
             if (error.errors.length)
@@ -718,28 +719,25 @@ export default function App() {
         </div>
         <h1>FlowEngine</h1>
         <p>Starting the visual automation runtime…</p>
-        <div className="boot-progress">
-          <span />
-        </div>
+        <Spin size="middle"/>
         <span className="boot-hint">Connecting to Java + Spring Boot</span>
       </div>);
     }
     if (loadError || !workspace || !activeFlow) {
         return (<div className="boot-screen boot-error">
-        <div className="boot-mark boot-mark-error">
-          <AlertTriangle size={26}/>
-        </div>
-        <h1>Runtime unavailable</h1>
-        <p>{loadError ?? 'The workspace could not be loaded.'}</p>
-        <button type="button" className="button button-primary" onClick={() => setReloadKey((value) => value + 1)}>
-          <RefreshCw size={14}/> Retry connection
-        </button>
+        <Result
+          status="error"
+          title="Runtime unavailable"
+          subTitle={loadError ?? 'The workspace could not be loaded.'}
+          extra={<Button type="primary" icon={<RefreshCw size={14}/>} onClick={() => setReloadKey((value) => value + 1)}>
+          Retry connection
+        </Button>}/>
         <span className="boot-hint">The Spring Boot API should be running on port 8080.</span>
       </div>);
     }
     const debugCount = debugEvents.length;
     const errorCount = debugEvents.filter((event) => event.type === 'error' || event.level === 'error').length;
-    return (<div className="app-shell">
+    return (<Layout className="app-shell">
       <Header workspaceName={workspace.name} wsState={wsState} deployed={deployed} dirty={dirty} saving={saving} deploying={deploying} onSave={() => void save()} onDeploy={() => void deploy()} onOpenHelp={() => setModal({ kind: 'help' })} onOpenSettings={openSettings} onTogglePalette={() => setPaletteOpen((value) => !value)} onToggleRight={() => setRightOpen((value) => !value)} paletteOpen={paletteOpen} rightOpen={rightOpen}/>
 
       <FlowTabs flows={workspace.flows} activeFlowId={activeFlow.id} dirty={dirty} onSelect={selectFlow} onAdd={addFlow} onRename={renameFlowById} onImport={() => setModal({ kind: 'import' })} onExport={() => setModal({ kind: 'export' })}/>
@@ -775,8 +773,6 @@ export default function App() {
 
       <StatusBar wsState={wsState} snapshot={snapshot} flowName={activeFlow.name} nodeCount={activeFlow.nodes.length} edgeCount={activeFlow.edges.length} dirty={dirty} selectedLabel={selectedLabel}/>
 
-      <ToastStack toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))}/>
-
       {modal?.kind === 'help' ? <HelpModal onClose={() => setModal(null)}/> : null}
       {modal?.kind === 'import' || modal?.kind === 'export' ? (<ImportExportModal mode={modal.kind} workspace={workspace} onImport={importWorkspace} onClose={() => setModal(null)}/>) : null}
       {modal?.kind === 'node' && settingsNode && settingsDefinition ? (<NodeSettingsModal node={settingsNode} definition={settingsDefinition} status={statuses[`${activeFlow.id}:${settingsNode.id}`] ?? null} deployed={deployed} onClose={() => setModal(null)} onChangeName={(name) => {
@@ -791,5 +787,5 @@ export default function App() {
                 }), { record: true });
             }} onChangePorts={changePorts} onDelete={() => deleteNode(settingsNode.id)} onDuplicate={duplicateNode} onTrigger={() => void triggerNode(settingsNode.id)}/>) : null}
       {confirm ? <ConfirmDialog state={confirm} onClose={() => setConfirm(null)}/> : null}
-    </div>);
+    </Layout>);
 }

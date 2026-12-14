@@ -1,11 +1,14 @@
-import { ArrowRight, Cable, Copy, Database, ExternalLink, GitBranch, Info, Link2, Play, Settings2, Trash2, TriangleAlert, } from 'lucide-react';
+import { Alert, Badge as AntBadge, Button, Descriptions, Input, Statistic, Switch, Tag, Tooltip } from 'antd';
+import { ArrowRight, Cable, Database, ExternalLink, GitBranch, Info, Link2, Trash2, TriangleAlert } from 'lucide-react';
+import { CopyOutlined, DeleteOutlined, PlayCircleOutlined, SettingOutlined } from '@ant-design/icons';
 import { endpointUrl } from '../api';
-import { cn, effectiveInputs, effectiveOutputs, nodeStatusColor } from '../utils';
+import { effectiveInputs, effectiveOutputs, nodeStatusColor } from '../utils';
 import { iconFor } from '../icons';
 import { Badge } from './Primitives';
 import { NodeConfigForm } from './NodeConfigForm';
 import { PortConfigurator } from './PortConfigurator';
-export function Inspector({ workspace, flow, node, definition, edge, status, deployed, endpoints, onChangeNode, onChangeConfig, onChangePorts, onDeleteNode, onDuplicateNode, onOpenNodeSettings, onTrigger, onDeleteEdge, onRenameFlow, onRenameWorkspace, onDeleteFlow, }) {
+
+export function Inspector({ workspace, flow, node, definition, edge, status, deployed, endpoints, onChangeNode, onChangeConfig, onChangePorts, onDeleteNode, onDuplicateNode, onOpenNodeSettings, onTrigger, onDeleteEdge, onRenameFlow, onRenameWorkspace, onDeleteFlow }) {
     if (node && definition) {
         return (<NodeInspector node={node} definition={definition} status={status} deployed={deployed} onChangeNode={onChangeNode} onChangeConfig={onChangeConfig} onChangePorts={onChangePorts} onDeleteNode={onDeleteNode} onDuplicateNode={onDuplicateNode} onOpenNodeSettings={onOpenNodeSettings} onTrigger={onTrigger}/>);
     }
@@ -14,7 +17,8 @@ export function Inspector({ workspace, flow, node, definition, edge, status, dep
     }
     return (<FlowInspector workspace={workspace} flow={flow} endpoints={endpoints} deployed={deployed} onRenameFlow={onRenameFlow} onRenameWorkspace={onRenameWorkspace} onDeleteFlow={onDeleteFlow}/>);
 }
-function NodeInspector({ node, definition, status, deployed, onChangeNode, onChangeConfig, onChangePorts, onDeleteNode, onDuplicateNode, onOpenNodeSettings, onTrigger, }) {
+
+function NodeInspector({ node, definition, status, deployed, onChangeNode, onChangeConfig, onChangePorts, onDeleteNode, onDuplicateNode, onOpenNodeSettings, onTrigger }) {
     const Icon = iconFor(definition.icon);
     return (<div className="inspector">
       <div className="inspector-node-head" style={{ borderColor: `${definition.color}44` }}>
@@ -22,14 +26,16 @@ function NodeInspector({ node, definition, status, deployed, onChangeNode, onCha
           <Icon size={20}/>
         </span>
         <div className="inspector-node-title">
-          <input className="inspector-name-input" value={node.name} onChange={(event) => onChangeNode({ name: event.target.value })} placeholder={definition.name} aria-label="Node name"/>
+          <Input className="inspector-name-input" value={node.name} onChange={(event) => onChangeNode({ name: event.target.value })} placeholder={definition.name} aria-label="Node name"/>
           <div className="inspector-node-meta">
             <span>{definition.name}</span>
             <span className="meta-divider">·</span>
             <code>{node.id}</code>
           </div>
         </div>
-        <span className="inspector-status-dot" title={status?.text ?? 'No runtime status'} style={{ background: status ? nodeStatusColor(status.fill) : '#cbd5e1' }}/>
+        <Tooltip title={status?.text ?? 'No runtime status'}>
+          <AntBadge color={status ? nodeStatusColor(status.fill) : '#cbd5e1'}/>
+        </Tooltip>
       </div>
 
       {status?.text ? (<div className="inspector-status">
@@ -38,10 +44,8 @@ function NodeInspector({ node, definition, status, deployed, onChangeNode, onCha
         </div>) : null}
 
       <div className="inspector-pills">
-        <span className="inspector-pill">
-          <Link2 size={12}/> {effectiveInputs(node, definition)} in / {effectiveOutputs(node, definition)} out
-        </span>
-        <span className="inspector-pill">{definition.source === 'javascript' ? 'JavaScript plugin' : 'Built-in'}</span>
+        <Tag variant="filled" icon={<Link2 size={12}/>}>{effectiveInputs(node, definition)} in / {effectiveOutputs(node, definition)} out</Tag>
+        <Tag variant="filled">{definition.source === 'javascript' ? 'JavaScript plugin' : 'Built-in'}</Tag>
         {deployed ? <Badge tone="green">live</Badge> : <Badge tone="amber">draft</Badge>}
       </div>
 
@@ -51,9 +55,7 @@ function NodeInspector({ node, definition, status, deployed, onChangeNode, onCha
 
       <div className="inspector-divider">
         <span>Configuration</span>
-        <button type="button" onClick={onOpenNodeSettings} title="Open full editor">
-          <Settings2 size={13}/> Full editor
-        </button>
+        <Button type="text" size="small" icon={<SettingOutlined/>} onClick={onOpenNodeSettings}>Full editor</Button>
       </div>
 
       <NodeConfigForm node={node} definition={definition} onChange={onChangeConfig} layout="inspector" onExpandCode={onOpenNodeSettings}/>
@@ -63,25 +65,18 @@ function NodeInspector({ node, definition, status, deployed, onChangeNode, onCha
           <strong>Node enabled</strong>
           <span>Disabled nodes stay wired but stop processing.</span>
         </div>
-        <button type="button" role="switch" aria-checked={!node.disabled} className={cn('switch', !node.disabled && 'switch-on')} onClick={() => onChangeNode({ disabled: !node.disabled })}>
-          <span className="switch-thumb"/>
-        </button>
+        <Switch checked={!node.disabled} onChange={(enabled) => onChangeNode({ disabled: !enabled })} aria-label="Node enabled"/>
       </div>
 
       <div className="inspector-actions">
-        {node.type === 'inject' ? (<button type="button" className="button button-primary" onClick={onTrigger} disabled={!deployed}>
-            <Play size={13} fill="currentColor"/> Trigger
-          </button>) : null}
-        <button type="button" className="button" onClick={onDuplicateNode}>
-          <Copy size={13}/> Duplicate
-        </button>
-        <button type="button" className="button button-danger" onClick={onDeleteNode}>
-          <Trash2 size={13}/> Delete
-        </button>
+        {node.type === 'inject' ? (<Button type="primary" icon={<PlayCircleOutlined/>} onClick={onTrigger} disabled={!deployed}>Trigger</Button>) : null}
+        <Button icon={<CopyOutlined/>} onClick={onDuplicateNode}>Duplicate</Button>
+        <Button danger icon={<DeleteOutlined/>} onClick={onDeleteNode}>Delete</Button>
       </div>
     </div>);
 }
-function EdgeInspector({ edge, flow, onDelete, }) {
+
+function EdgeInspector({ edge, flow, onDelete }) {
     const source = flow.nodes.find((node) => node.id === edge.source);
     const target = flow.nodes.find((node) => node.id === edge.target);
     return (<div className="inspector">
@@ -116,29 +111,18 @@ function EdgeInspector({ edge, flow, onDelete, }) {
         </div>
       </div>
 
-      <dl className="wire-meta">
-        <div>
-          <dt>Wire id</dt>
-          <dd>
-            <code>{edge.id}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Ports</dt>
-          <dd>
-            out-{edge.sourcePort} → in
-          </dd>
-        </div>
-      </dl>
+      <Descriptions size="small" column={1} className="wire-meta" items={[
+            { key: 'id', label: 'Wire id', children: <code>{edge.id}</code> },
+            { key: 'ports', label: 'Ports', children: `out-${edge.sourcePort} → in` },
+        ]}/>
 
       <div className="inspector-actions">
-        <button type="button" className="button button-danger" onClick={onDelete}>
-          <Trash2 size={13}/> Delete wire
-        </button>
+        <Button danger icon={<DeleteOutlined/>} onClick={onDelete}>Delete wire</Button>
       </div>
     </div>);
 }
-function FlowInspector({ workspace, flow, endpoints, deployed, onRenameFlow, onRenameWorkspace, onDeleteFlow, }) {
+
+function FlowInspector({ workspace, flow, endpoints, deployed, onRenameFlow, onRenameWorkspace, onDeleteFlow }) {
     const flowEndpoints = endpoints.filter((endpoint) => endpoint.flowId === flow.id);
     return (<div className="inspector">
       <div className="inspector-section-title">
@@ -153,47 +137,39 @@ function FlowInspector({ workspace, flow, endpoints, deployed, onRenameFlow, onR
 
       <div className="field">
         <label htmlFor="flow-name">Flow name</label>
-        <input id="flow-name" value={flow.name} onChange={(event) => onRenameFlow(event.target.value)}/>
+        <Input id="flow-name" value={flow.name} onChange={(event) => onRenameFlow(event.target.value)}/>
       </div>
       <div className="field">
         <label htmlFor="workspace-name">Workspace name</label>
-        <input id="workspace-name" value={workspace.name} onChange={(event) => onRenameWorkspace(event.target.value)}/>
+        <Input id="workspace-name" value={workspace.name} onChange={(event) => onRenameWorkspace(event.target.value)}/>
       </div>
 
       <div className="flow-stats">
         <div>
           <Database size={15}/>
-          <strong>{flow.nodes.length}</strong>
-          <span>Nodes</span>
+          <Statistic title="Nodes" value={flow.nodes.length}/>
         </div>
         <div>
           <Cable size={15}/>
-          <strong>{flow.edges.length}</strong>
-          <span>Wires</span>
+          <Statistic title="Wires" value={flow.edges.length}/>
         </div>
         <div>
           <ExternalLink size={15}/>
-          <strong>{flowEndpoints.length}</strong>
-          <span>Endpoints</span>
+          <Statistic title="Endpoints" value={flowEndpoints.length}/>
         </div>
       </div>
 
       <div className="inspector-divider">
         <span>Deployment</span>
-        <Badge tone={deployed ? 'green' : 'amber'}>{deployed ? 'live' : 'draft'}</Badge>
+        {deployed ? <Badge tone="green">live</Badge> : <Badge tone="amber">draft</Badge>}
       </div>
-      <div className="flow-deploy-note">
-        <Info size={14}/>
-        <p>
-          {deployed
+      <Alert className="flow-deploy-note" type="info" showIcon icon={<Info size={14}/>} title={deployed
             ? 'This flow is running. Deploy again after edits to publish a new runtime snapshot.'
-            : 'Press Deploy in the header to publish all flows to the Java runtime.'}
-        </p>
-      </div>
+            : 'Press Deploy in the header to publish all flows to the Java runtime.'}/>
 
       {flowEndpoints.length ? (<div className="flow-endpoints">
           {flowEndpoints.map((endpoint) => (<a key={endpoint.nodeId} href={endpoint.url} target="_blank" rel="noreferrer">
-              <span>{endpoint.method}</span>
+              <Tag color="blue" variant="filled">{endpoint.method}</Tag>
               <code>{endpointUrl(endpoint.url)}</code>
               <ExternalLink size={12}/>
             </a>))}
@@ -202,13 +178,7 @@ function FlowInspector({ workspace, flow, endpoints, deployed, onRenameFlow, onR
       <div className="inspector-divider">
         <span>Workspace</span>
       </div>
-      <div className="inspector-file-card">
-        <Database size={17}/>
-        <div>
-          <strong>SQLite storage</strong>
-          <span>Flows are saved transactionally in data/flowengine.db.</span>
-        </div>
-      </div>
+      <Alert className="inspector-file-card" type="info" showIcon icon={<Database size={17}/>} title="SQLite storage" description="Flows are saved transactionally in data/flowengine.db."/>
 
       <div className="danger-zone">
         <div>
@@ -217,9 +187,7 @@ function FlowInspector({ workspace, flow, endpoints, deployed, onRenameFlow, onR
           </strong>
           <span>Cannot be undone. At least one flow must remain.</span>
         </div>
-        <button type="button" onClick={onDeleteFlow} disabled={workspace.flows.length <= 1}>
-          <Trash2 size={13}/> Delete
-        </button>
+        <Button danger icon={<DeleteOutlined/>} onClick={onDeleteFlow} disabled={workspace.flows.length <= 1}>Delete</Button>
       </div>
     </div>);
 }

@@ -1,13 +1,14 @@
-import { useMemo, useRef, useState } from 'react';
-import { Check, Clipboard, Download, FileJson, Upload, TriangleAlert } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Alert, Button, Input, Segmented, Space, Statistic, Upload } from 'antd';
+import { CheckOutlined, CopyOutlined, DownloadOutlined, FileTextOutlined, InboxOutlined, UploadOutlined } from '@ant-design/icons';
 import { downloadJson } from '../utils';
 import { Modal } from './Modal';
-export function ImportExportModal({ mode: initialMode, workspace, onImport, onClose, }) {
+
+export function ImportExportModal({ mode: initialMode, workspace, onImport, onClose }) {
     const [mode, setMode] = useState(initialMode);
     const [importText, setImportText] = useState('');
     const [error, setError] = useState(null);
     const [copied, setCopied] = useState(false);
-    const fileRef = useRef(null);
     const exported = useMemo(() => JSON.stringify(workspace, null, 2), [workspace]);
     const copy = async () => {
         try {
@@ -56,88 +57,55 @@ export function ImportExportModal({ mode: initialMode, workspace, onImport, onCl
         setImportText(text);
         parseImport(text);
     };
+    const exportFooter = (<>
+      <span className="modal-footer-note">
+        <FileTextOutlined/> {workspace.flows.length} flow(s) · {workspace.flows.reduce((sum, flow) => sum + flow.nodes.length, 0)} nodes
+      </span>
+      <span className="modal-footer-spacer"/>
+      <Button icon={copied ? <CheckOutlined/> : <CopyOutlined/>} onClick={copy}>{copied ? 'Copied' : 'Copy JSON'}</Button>
+      <Button type="primary" icon={<DownloadOutlined/>} onClick={() => downloadJson(`${workspace.name.replace(/\s+/g, '-').toLowerCase()}.json`, workspace)}>Download</Button>
+    </>);
+    const importFooter = (<>
+      <span className="modal-footer-note">
+        <FileTextOutlined/> {workspace.flows.length} flow(s) · {workspace.flows.reduce((sum, flow) => sum + flow.nodes.length, 0)} nodes
+      </span>
+      <span className="modal-footer-spacer"/>
+      <Button onClick={onClose}>Cancel</Button>
+      <Button type="primary" icon={<UploadOutlined/>} onClick={importValue} disabled={!importText.trim()}>Replace workspace</Button>
+    </>);
     return (<Modal title={mode === 'import' ? 'Import workspace' : 'Export workspace'} subtitle={mode === 'import'
             ? 'Replace the current canvas with a FlowEngine JSON document.'
-            : 'Portable JSON includes every flow, node configuration and wire.'} icon={mode === 'import' ? 'box' : 'braces'} accent={mode === 'import' ? '#0EA5E9' : '#8B5CF6'} size="lg" onClose={onClose} footer={<>
-          <span className="modal-footer-note">
-            <FileJson size={13}/> {workspace.flows.length} flow(s) · {workspace.flows.reduce((sum, flow) => sum + flow.nodes.length, 0)} nodes
-          </span>
-          <span className="modal-footer-spacer"/>
-          {mode === 'export' ? (<>
-              <button type="button" className="button" onClick={copy}>
-                {copied ? <Check size={13}/> : <Clipboard size={13}/>} {copied ? 'Copied' : 'Copy JSON'}
-              </button>
-              <button type="button" className="button button-primary" onClick={() => downloadJson(`${workspace.name.replace(/\s+/g, '-').toLowerCase()}.json`, workspace)}>
-                <Download size={13}/> Download
-              </button>
-            </>) : (<>
-              <button type="button" className="button" onClick={onClose}>
-                Cancel
-              </button>
-              <button type="button" className="button button-primary" onClick={importValue} disabled={!importText.trim()}>
-                <Upload size={13}/> Replace workspace
-              </button>
-            </>)}
-        </>}>
-      <div className="ie-tabs">
-        <button type="button" className={mode === 'import' ? 'ie-tab-active' : ''} onClick={() => {
-            setMode('import');
+            : 'Portable JSON includes every flow, node configuration and wire.'} icon={mode === 'import' ? 'box' : 'braces'} accent={mode === 'import' ? '#0EA5E9' : '#8B5CF6'} size="lg" onClose={onClose} footer={mode === 'export' ? exportFooter : importFooter}>
+      <Segmented className="ie-tabs" value={mode} options={[{ label: 'Import', value: 'import', icon: <UploadOutlined/> }, { label: 'Export', value: 'export', icon: <DownloadOutlined/> }]} onChange={(next) => {
+            setMode(next);
             setError(null);
-        }}>
-          <Upload size={14}/> Import
-        </button>
-        <button type="button" className={mode === 'export' ? 'ie-tab-active' : ''} onClick={() => {
-            setMode('export');
-            setError(null);
-        }}>
-          <Download size={14}/> Export
-        </button>
-      </div>
+        }}/>
 
       {mode === 'import' ? (<div className="import-view">
-          <div className="file-drop" onClick={() => fileRef.current?.click()}>
-            <Upload size={22}/>
-            <strong>Choose a workspace JSON file</strong>
-            <span>or paste the document below</span>
-            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file)
-                    void readFile(file);
-            }}/>
-          </div>
-          <textarea className="import-textarea" value={importText} onChange={(event) => {
+          <Upload.Dragger className="file-drop" accept="application/json,.json" showUploadList={false} beforeUpload={(file) => {
+                void readFile(file);
+                return false;
+            }}>
+            <p className="ant-upload-drag-icon"><InboxOutlined/></p>
+            <p className="ant-upload-text">Choose a workspace JSON file</p>
+            <p className="ant-upload-hint">or paste the document below</p>
+          </Upload.Dragger>
+          <Input.TextArea className="import-textarea" value={importText} onChange={(event) => {
                 setImportText(event.target.value);
                 if (event.target.value.trim())
                     parseImport(event.target.value);
                 else
                     setError(null);
             }} placeholder={'{\n  "name": "My workspace",\n  "flows": [ … ]\n}'} spellCheck={false} rows={14}/>
-          {error ? (<div className="import-error">
-              <TriangleAlert size={14}/>
-              <span>{error}</span>
-            </div>) : importText.trim() ? (<div className="import-ok">
-              <Check size={14}/> Valid workspace JSON
-            </div>) : null}
+          {error ? (<Alert type="error" showIcon title={error}/>) : importText.trim() ? (<Alert type="success" showIcon title="Valid workspace JSON"/>) : null}
         </div>) : (<div className="export-view">
-          <div className="export-summary">
-            <div>
-              <span>Workspace</span>
-              <strong>{workspace.name}</strong>
-            </div>
-            <div>
-              <span>Flows</span>
-              <strong>{workspace.flows.length}</strong>
-            </div>
-            <div>
-              <span>Nodes</span>
-              <strong>{workspace.flows.reduce((sum, flow) => sum + flow.nodes.length, 0)}</strong>
-            </div>
-            <div>
-              <span>Wires</span>
-              <strong>{workspace.flows.reduce((sum, flow) => sum + flow.edges.length, 0)}</strong>
-            </div>
-          </div>
-          <textarea className="export-textarea" value={exported} readOnly spellCheck={false} rows={18}/>
+          <Space size={24} className="export-summary">
+            <Statistic title="Workspace" value={workspace.name}/>
+            <Statistic title="Flows" value={workspace.flows.length}/>
+            <Statistic title="Nodes" value={workspace.flows.reduce((sum, flow) => sum + flow.nodes.length, 0)}/>
+            <Statistic title="Wires" value={workspace.flows.reduce((sum, flow) => sum + flow.edges.length, 0)}/>
+          </Space>
+          <Input.TextArea className="export-textarea" value={exported} readOnly spellCheck={false} rows={18}/>
         </div>)}
     </Modal>);
 }

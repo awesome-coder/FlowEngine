@@ -1,18 +1,21 @@
+import { Divider, Layout, Tag } from 'antd';
 import { Activity, AlertTriangle, Cable, CircleDot, Cpu, GitBranch, MessageSquare, Wifi, WifiOff } from 'lucide-react';
 import { formatNumber, formatUptime } from '../utils';
+
 export function StatusBar({ wsState, snapshot, flowName, nodeCount, edgeCount, dirty, selectedLabel }) {
-    return (<footer className="statusbar">
+    const connectionColor = wsState === 'online' ? 'green' : wsState === 'connecting' ? 'orange' : 'red';
+    return (<Layout.Footer className="statusbar">
       <div className="statusbar-left">
-        <span className={`statusbar-connection statusbar-${wsState}`}>
+        <Tag color={connectionColor} variant="filled" className={`statusbar-connection statusbar-${wsState}`}>
           {wsState === 'online' ? <Wifi size={12}/> : <WifiOff size={12}/>}
           {wsState === 'online' ? 'Connected' : wsState === 'connecting' ? 'Connecting…' : 'Disconnected'}
-        </span>
-        <span className="statusbar-sep"/>
-        <span className={`statusbar-runtime ${snapshot?.deployed ? 'statusbar-runtime-live' : ''}`}>
+        </Tag>
+        <Divider orientation="vertical"/>
+        <Tag color={snapshot?.deployed ? 'blue' : 'default'} variant="filled" className={`statusbar-runtime ${snapshot?.deployed ? 'statusbar-runtime-live' : ''}`}>
           <CircleDot size={12}/>
           {snapshot?.deployed ? `Deployment #${snapshot.deploymentId}` : 'Not deployed'}
-        </span>
-        <span className="statusbar-sep"/>
+        </Tag>
+        <Divider orientation="vertical"/>
         <span>
           <GitBranch size={12}/> {flowName}
         </span>
@@ -24,7 +27,7 @@ export function StatusBar({ wsState, snapshot, flowName, nodeCount, edgeCount, d
           </span>) : null}
       </div>
       <div className="statusbar-right">
-        {dirty ? <span className="statusbar-dirty">Unsaved changes</span> : null}
+        {dirty ? <Tag color="orange" variant="filled" className="statusbar-dirty">Unsaved changes</Tag> : null}
         {snapshot?.deployed ? (<>
             <span>
               <Activity size={12}/> {formatNumber(snapshot.messagesProcessed)} messages
@@ -33,11 +36,11 @@ export function StatusBar({ wsState, snapshot, flowName, nodeCount, edgeCount, d
                 <AlertTriangle size={12}/> {formatNumber(snapshot.errors)} errors
               </span>) : null}
             <span>up {formatUptime(snapshot.uptimeMs)}</span>
-            <span className="statusbar-sep"/>
+            <Divider orientation="vertical"/>
           </>) : null}
         <span className="statusbar-brand">
           <Cpu size={12}/> FlowEngine 1.0
         </span>
       </div>
-    </footer>);
+    </Layout.Footer>);
 }

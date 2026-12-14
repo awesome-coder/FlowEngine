@@ -2620,6 +2620,11 @@ pre {
   overflow: auto;
 }
 
+.code-editor textarea:hover,
+.code-editor textarea:focus {
+  background: #0f172a;
+}
+
 .code-editor textarea::selection {
   background: rgba(99, 102, 241, 0.4);
 }

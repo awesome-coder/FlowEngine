@@ -177,7 +177,7 @@ export function nodeStatusColor(fill) {
     }
 }
 export function categoryOrder(category) {
-    const order = ['Input', 'Common', 'Function', 'Network', 'Output', 'Custom'];
+    const order = ['Input', 'Common', 'Function', 'Logic', 'Network', 'Output', 'Custom'];
     const index = order.indexOf(category);
     return index < 0 ? order.length : index;
 }

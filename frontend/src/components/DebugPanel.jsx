@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Bug, ChevronDown, ChevronRight, Eraser, Radio, Search, Terminal, } from 'lucide-react';
+import { Button, Empty, Input, Segmented, Tag } from 'antd';
+import { AlertTriangle, Bug, ChevronDown, ChevronRight, Eraser, Search, Terminal } from 'lucide-react';
 import { cn, formatTime, prettyJson } from '../utils';
 import { Badge } from './Primitives';
+
 export function DebugPanel({ events, onClear, wsState }) {
     const [filter, setFilter] = useState('all');
     const [search, setSearch] = useState('');
@@ -22,50 +24,36 @@ export function DebugPanel({ events, onClear, wsState }) {
         });
     }, [events, filter, search]);
     const errorCount = events.filter((event) => event.type === 'error' || event.level === 'error').length;
+    const filterOptions = [
+        { label: 'All', value: 'all' },
+        { label: 'Messages', value: 'debug' },
+        { label: `Errors${errorCount ? ` (${errorCount})` : ''}`, value: 'errors' },
+        { label: 'Logs', value: 'logs' },
+    ];
     return (<div className="debug-panel">
       <div className="debug-toolbar">
-        <div className="debug-filters">
-          {[
-            ['all', 'All'],
-            ['debug', 'Messages'],
-            ['errors', 'Errors'],
-            ['logs', 'Logs'],
-        ].map(([value, label]) => (<button key={value} type="button" className={cn('debug-filter', filter === value && 'debug-filter-active')} onClick={() => setFilter(value)}>
-              {label}
-              {value === 'errors' && errorCount > 0 ? <span>{errorCount}</span> : null}
-            </button>))}
-        </div>
-        <div className="debug-live">
+        <Segmented size="small" options={filterOptions} value={filter} onChange={setFilter}/>
+        <Tag color={wsState === 'online' ? 'green' : 'default'} variant="filled" className="debug-live">
           <span className={cn('live-dot', wsState === 'online' && 'live-dot-on')}/>
           {wsState === 'online' ? 'Live' : 'Offline'}
-        </div>
+        </Tag>
       </div>
 
       <div className="debug-search">
-        <Search size={14}/>
-        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filter debug output…" aria-label="Filter debug output"/>
-        <button type="button" onClick={onClear} title="Clear debug output">
-          <Eraser size={13}/>
-          Clear
-        </button>
+        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filter debug output…" aria-label="Filter debug output" prefix={<Search size={14}/>} allowClear/>
+        <Button size="small" icon={<Eraser size={13}/>} onClick={onClear}>Clear</Button>
       </div>
 
       <div className="debug-list">
-        {filtered.length === 0 ? (<div className="panel-empty">
-            <span className="panel-empty-icon">
-              <Radio size={22}/>
-            </span>
-            <strong>{events.length ? 'No matching messages' : 'Waiting for messages'}</strong>
-            <p>
-              {events.length
-                ? 'Adjust the filter or clear the search to see more output.'
-                : 'Deploy the workspace and trigger a flow. Debug nodes will stream messages here in real time.'}
-            </p>
-            <div className="panel-empty-hint">
-              <Terminal size={12}/>
-              WebSocket /ws/events
-            </div>
-          </div>) : (filtered.map((event, index) => <EventCard key={event.id ?? `${event.timestamp}-${index}`} event={event}/>))}
+        {filtered.length === 0 ? (<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<>
+              <strong>{events.length ? 'No matching messages' : 'Waiting for messages'}</strong>
+              <p>
+                {events.length
+                    ? 'Adjust the filter or clear the search to see more output.'
+                    : 'Deploy the workspace and trigger a flow. Debug nodes will stream messages here in real time.'}
+              </p>
+              <Tag variant="filled" icon={<Terminal size={12}/>}>WebSocket /ws/events</Tag>
+            </>}/>) : (filtered.map((event, index) => <EventCard key={event.id ?? `${event.timestamp}-${index}`} event={event}/>))}
       </div>
 
       <div className="debug-footer">
@@ -76,6 +64,7 @@ export function DebugPanel({ events, onClear, wsState }) {
       </div>
     </div>);
 }
+
 function EventCard({ event }) {
     const [open, setOpen] = useState(false);
     const isError = event.type === 'error' || event.level === 'error';
@@ -90,7 +79,7 @@ function EventCard({ event }) {
           {isError ? <AlertTriangle size={13}/> : isLog ? <Terminal size={13}/> : <Bug size={13}/>}
         </span>
         <strong>{event.nodeName ?? (isLog ? 'Runtime' : 'System')}</strong>
-        {event.data?.property ? <span className="debug-property">{event.data.property}</span> : null}
+        {event.data?.property ? <Tag variant="filled" className="debug-property">{event.data.property}</Tag> : null}
         <time>{formatTime(event.timestamp)}</time>
       </header>
 
@@ -98,10 +87,9 @@ function EventCard({ event }) {
           {value === undefined ? (<p className="debug-message debug-message-muted">No value</p>) : isStructured ? (<div className={cn('debug-json-wrap', !open && long && 'debug-json-clamped')}>
               <JsonBlock value={value}/>
             </div>) : stringValue === '' ? (<p className="debug-message debug-message-muted">(empty string)</p>) : (<p className={cn('debug-message', !open && long && 'debug-message-clamped')}>{stringValue}</p>)}
-          {long ? (<button type="button" className="debug-expand" onClick={() => setOpen((current) => !current)}>
-              {open ? <ChevronDown size={12}/> : <ChevronRight size={12}/>}
+          {long ? (<Button type="link" size="small" className="debug-expand" icon={open ? <ChevronDown size={12}/> : <ChevronRight size={12}/>} onClick={() => setOpen((current) => !current)}>
               {open ? 'Show less' : 'Show full message'}
-            </button>) : null}
+            </Button>) : null}
           {open && event.data?.msg ? (<div className="debug-full-message">
               <span className="debug-full-label">
                 <Badge tone="neutral">msg</Badge>

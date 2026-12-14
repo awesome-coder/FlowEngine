@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { BookOpen, Boxes, Braces, Check, Copy, ExternalLink, Puzzle, Rocket, Terminal, Wrench } from 'lucide-react';
+import { Alert, Button, Card, Table, Tabs, Tag } from 'antd';
+import { AppstoreOutlined, BookOutlined, CheckOutlined, CodeOutlined, CopyOutlined, ExportOutlined, RocketOutlined, ToolOutlined } from '@ant-design/icons';
 import { Modal } from './Modal';
-import { cn } from '../utils';
+
 const JS_SNIPPET = `const name = msg.payload?.name ?? "world";
 
 msg.topic = "greeting";
@@ -62,70 +63,46 @@ public class SlugifyNode implements NodeModule {
     ctx.send(msg);
   }
 }`;
+
 export function HelpModal({ onClose }) {
-    const [tab, setTab] = useState('start');
+    const items = [
+        { key: 'start', label: (<span><RocketOutlined/> Getting started</span>), children: <StartHelp/> },
+        { key: 'javascript', label: (<span><CodeOutlined/> JavaScript</span>), children: <JavaScriptHelp/> },
+        { key: 'extend', label: (<span><AppstoreOutlined/> Extend</span>), children: <ExtendHelp/> },
+    ];
     return (<Modal title="FlowEngine field guide" subtitle="Everything you need to build, run and extend visual flows." icon="sparkles" accent="#6366F1" size="xl" onClose={onClose} footer={<>
           <span className="modal-footer-note">
-            <BookOpen size={13}/> Docs live in README.md and docs/PLUGIN_API.md
+            <BookOutlined/> Docs live in README.md and docs/PLUGIN_API.md
           </span>
           <span className="modal-footer-spacer"/>
-          <button type="button" className="button button-primary" onClick={onClose}>
-            Got it
-          </button>
+          <Button type="primary" onClick={onClose}>Got it</Button>
         </>}>
-      <div className="help-layout">
-        <nav className="help-nav">
-          <button type="button" className={cn(tab === 'start' && 'help-nav-active')} onClick={() => setTab('start')}>
-            <Rocket size={15}/>
-            <span>
-              <strong>Getting started</strong>
-              <small>Build your first flow</small>
-            </span>
-          </button>
-          <button type="button" className={cn(tab === 'javascript' && 'help-nav-active')} onClick={() => setTab('javascript')}>
-            <Braces size={15}/>
-            <span>
-              <strong>JavaScript</strong>
-              <small>Function node API</small>
-            </span>
-          </button>
-          <button type="button" className={cn(tab === 'extend' && 'help-nav-active')} onClick={() => setTab('extend')}>
-            <Puzzle size={15}/>
-            <span>
-              <strong>Extend</strong>
-              <small>Java & JS modules</small>
-            </span>
-          </button>
-        </nav>
-
-        <div className="help-content">
-          {tab === 'start' ? <StartHelp /> : tab === 'javascript' ? <JavaScriptHelp /> : <ExtendHelp />}
-        </div>
-      </div>
+      <Tabs className="help-tabs" tabPosition="left" items={items}/>
     </Modal>);
 }
+
 function StartHelp() {
     return (<div className="help-section">
       <h2>From canvas to live automation in three steps.</h2>
       <div className="step-grid">
-        <div className="step-card">
-          <span className="step-number">01</span>
-          <Boxes size={19}/>
+        <Card className="step-card" size="small">
+          <Tag color="blue" variant="filled">01</Tag>
+          <AppstoreOutlined/>
           <h3>Add and wire nodes</h3>
           <p>Drag from the palette, then drag from a right-side port into the next node's left port.</p>
-        </div>
-        <div className="step-card">
-          <span className="step-number">02</span>
-          <Rocket size={19}/>
+        </Card>
+        <Card className="step-card" size="small">
+          <Tag color="purple" variant="filled">02</Tag>
+          <RocketOutlined/>
           <h3>Deploy the workspace</h3>
           <p>The Java runtime compiles all flows into an immutable deployment and starts HTTP endpoints.</p>
-        </div>
-        <div className="step-card">
-          <span className="step-number">03</span>
-          <Terminal size={19}/>
+        </Card>
+        <Card className="step-card" size="small">
+          <Tag color="green" variant="filled">03</Tag>
+          <CodeOutlined/>
           <h3>Trigger and observe</h3>
           <p>Press play on an Inject node or call /hook/hello, then watch the Debug panel stream results.</p>
-        </div>
+        </Card>
       </div>
 
       <h3 className="help-subhead">Keyboard shortcuts</h3>
@@ -138,19 +115,24 @@ function StartHelp() {
         <Shortcut keys="Double-click node" label="Open full node editor"/>
       </div>
 
-      <div className="help-callout">
-        <Wrench size={16}/>
-        <div>
-          <strong>HTTP endpoints are mounted under /hook</strong>
-          <p>
-            An HTTP In node with path <code>/hello</code> is available at <code>/hook/hello</code>. Connect it to an
-            HTTP Response node so requests complete with a status, headers and body.
-          </p>
-        </div>
-      </div>
+      <Alert className="help-callout" type="info" showIcon icon={<ToolOutlined/>} title="HTTP endpoints are mounted under /hook" description={<>
+          An HTTP In node with path <code>/hello</code> is available at <code>/hook/hello</code>. Connect it to an
+          HTTP Response node so requests complete with a status, headers and body.
+        </>}/>
     </div>);
 }
+
 function JavaScriptHelp() {
+    const rows = [
+        { key: 'msg', api: 'msg', description: 'The current message object. Mutate and return it.' },
+        { key: 'node.send', api: 'node.send(msg, output?)', description: 'Emit one or many messages independently of the return value.' },
+        { key: 'node.status', api: 'node.status({fill, shape, text})', description: 'Show live status on the node in the editor.' },
+        { key: 'msg.inputs', api: 'msg.inputs', description: 'With multiple Function inputs, an array of messages ordered by input port index.' },
+        { key: 'context', api: 'context', description: 'Persistent key/value store scoped to this node instance.' },
+        { key: 'flow', api: 'flow', description: 'Persistent store shared by nodes in the same flow.' },
+        { key: 'global', api: 'global', description: 'Shared by every deployed flow until the runtime stops.' },
+        { key: 'env', api: 'env.get(name)', description: 'Read an environment variable from the host process.' },
+    ];
     return (<div className="help-section">
       <h2>Write behavior, not boilerplate.</h2>
       <p className="help-lede">
@@ -159,52 +141,14 @@ function JavaScriptHelp() {
       </p>
       <CodeBlock title="Transform a message" code={JS_SNIPPET}/>
       <CodeBlock title="Send, fan-out and persist state" code={SEND_SNIPPET}/>
-      <div className="help-table">
-        <div>
-          <code>msg</code>
-          <span>The current message object. Mutate and return it.</span>
-        </div>
-        <div>
-          <code>node.send(msg, output?)</code>
-          <span>Emit one or many messages independently of the return value.</span>
-        </div>
-        <div>
-          <code>node.status({'{'}fill, shape, text{'}'})</code>
-          <span>Show live status on the node in the editor.</span>
-        </div>
-        <div>
-          <code>msg.inputs</code>
-          <span>With multiple Function inputs, an array of messages ordered by input port index.</span>
-        </div>
-        <div>
-          <code>context</code>
-          <span>Persistent key/value store scoped to this node instance.</span>
-        </div>
-        <div>
-          <code>flow</code>
-          <span>Persistent store shared by nodes in the same flow.</span>
-        </div>
-        <div>
-          <code>global</code>
-          <span>Shared by every deployed flow until the runtime stops.</span>
-        </div>
-        <div>
-          <code>env.get(name)</code>
-          <span>Read an environment variable from the host process.</span>
-        </div>
-      </div>
-      <div className="help-callout help-callout-amber">
-        <Terminal size={16}/>
-        <div>
-          <strong>Execution guardrails</strong>
-          <p>
-            Scripts are synchronous and limited to a 25M instruction budget. Use the Delay node for waiting, and the
-            HTTP Request node for outbound calls.
-          </p>
-        </div>
-      </div>
+      <Table size="small" pagination={false} className="help-table" columns={[
+            { title: 'API', dataIndex: 'api', render: (value) => <code>{value}</code> },
+            { title: 'Description', dataIndex: 'description' },
+        ]} dataSource={rows}/>
+      <Alert className="help-callout help-callout-amber" type="warning" showIcon icon={<CodeOutlined/>} title="Execution guardrails" description="Scripts are synchronous and limited to a 25M instruction budget. Use the Delay node for waiting, and the HTTP Request node for outbound calls."/>
     </div>);
 }
+
 function ExtendHelp() {
     return (<div className="help-section">
       <h2>Two ways to add a node type.</h2>
@@ -214,41 +158,30 @@ function ExtendHelp() {
         <code> META-INF/services </code>.
       </p>
       <div className="extension-options">
-        <div className="extension-card">
-          <span className="extension-badge">Fast path</span>
-          <h3>
-            <Puzzle size={17}/> JavaScript plugin
-          </h3>
+        <Card className="extension-card" size="small">
+          <Tag color="magenta" variant="filled">Fast path</Tag>
+          <h3><AppstoreOutlined/> JavaScript plugin</h3>
           <p>Drop a file, reload plugins, then deploy. Perfect for glue logic and message transforms.</p>
-        </div>
-        <div className="extension-card">
-          <span className="extension-badge extension-badge-java">JVM path</span>
-          <h3>
-            <Boxes size={17}/> Java node module
-          </h3>
+        </Card>
+        <Card className="extension-card" size="small">
+          <Tag color="blue" variant="filled">JVM path</Tag>
+          <h3><ToolOutlined/> Java node module</h3>
           <p>Full access to Spring services, connection pools and the typed runtime context. Package it as a Spring bean or a ServiceLoader JAR.</p>
-        </div>
+        </Card>
       </div>
       <CodeBlock title="Drop-in JavaScript plugin" code={PLUGIN_SNIPPET}/>
       <CodeBlock title="Java extension point" code={JAVA_SNIPPET}/>
-      <div className="help-callout">
-        <ExternalLink size={16}/>
-        <div>
-          <strong>Full schema reference</strong>
-          <p>
-            See <code>docs/PLUGIN_API.md</code> for the field schema, lifecycle, NodeModule interface and packaging
-            guidance.
-          </p>
-        </div>
-      </div>
+      <Alert className="help-callout" type="info" showIcon icon={<ExportOutlined/>} title="Full schema reference" description="See docs/PLUGIN_API.md for the field schema, lifecycle, NodeModule interface and packaging guidance."/>
     </div>);
 }
+
 function Shortcut({ keys, label }) {
     return (<div className="shortcut">
-      <kbd>{keys}</kbd>
+      <Tag variant="filled">{keys}</Tag>
       <span>{label}</span>
     </div>);
 }
+
 function CodeBlock({ title, code }) {
     const [copied, setCopied] = useState(false);
     const copy = async () => {
@@ -261,15 +194,9 @@ function CodeBlock({ title, code }) {
             setCopied(false);
         }
     };
-    return (<div className="help-code">
-      <div className="help-code-head">
-        <span>{title}</span>
-        <button type="button" onClick={copy}>
-          {copied ? <Check size={12}/> : <Copy size={12}/>} {copied ? 'Copied' : 'Copy'}
-        </button>
-      </div>
-      <pre>
-        <code>{code}</code>
-      </pre>
-    </div>);
+    return (<Card className="help-code" size="small" title={title} extra={<Button size="small" type="text" icon={copied ? <CheckOutlined/> : <CopyOutlined/>} onClick={copy}>
+          {copied ? 'Copied' : 'Copy'}
+        </Button>}>
+      <pre><code>{code}</code></pre>
+    </Card>);
 }

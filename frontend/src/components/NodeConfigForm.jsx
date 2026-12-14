@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Braces, CheckCircle2, Code2, Loader2, Maximize2, TriangleAlert, Wand2 } from 'lucide-react';
+import { Alert, Button, Empty, Input, InputNumber, Select, Spin, Switch, Tag } from 'antd';
+import { CheckCircleOutlined, CheckOutlined, CodeOutlined, ExpandOutlined, FormatPainterOutlined, LoadingOutlined, WarningOutlined } from '@ant-design/icons';
 import { api } from '../api';
 import { cn } from '../utils';
 import { CronScheduleEditor } from './CronScheduleEditor';
+
 function fieldVisible(node, field) {
     const config = node.config ?? {};
     if (node.type === 'inject') {
@@ -34,21 +36,25 @@ function fieldVisible(node, field) {
     if (node.type === 'function' && field.name === 'combineTimeout') {
         return String(config.inputMode ?? 'auto') !== 'each';
     }
+    if (node.type === 'calculate' && field.name === 'expression') {
+        return String(config.operation ?? 'expression') === 'expression';
+    }
     return true;
 }
+
 export function NodeConfigForm({ node, definition, onChange, layout = 'inspector', onExpandCode }) {
     const fields = definition.fields.filter((field) => fieldVisible(node, field));
     if (fields.length === 0) {
         return (<div className="empty-config">
-        <Braces size={18}/>
-        <span>This node has no configurable properties.</span>
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="This node has no configurable properties."/>
       </div>);
     }
     return (<div className={cn('node-form', `node-form-${layout}`)}>
       {fields.map((field) => (<FieldControl key={`${node.id}:${field.name}`} field={field} value={node.config?.[field.name] ?? field.defaultValue} onChange={(value) => onChange(field.name, value)} layout={layout} onExpandCode={onExpandCode}/>))}
     </div>);
 }
-function FieldControl({ field, value, onChange, layout, onExpandCode, }) {
+
+function FieldControl({ field, value, onChange, layout, onExpandCode }) {
     const id = `field-${field.name}`;
     const help = field.help ? <p className="field-help">{field.help}</p> : null;
     if (field.type === 'boolean') {
@@ -58,9 +64,7 @@ function FieldControl({ field, value, onChange, layout, onExpandCode, }) {
           <label htmlFor={id}>{field.label}</label>
           {help}
         </div>
-        <button id={id} type="button" role="switch" aria-checked={checked} className={cn('switch', checked && 'switch-on')} onClick={() => onChange(!checked)}>
-          <span className="switch-thumb"/>
-        </button>
+        <Switch id={id} checked={checked} onChange={(next) => onChange(next)}/>
       </div>);
     }
     return (<div className="field">
@@ -69,17 +73,12 @@ function FieldControl({ field, value, onChange, layout, onExpandCode, }) {
         {field.required ? <span className="field-required">required</span> : null}
         {field.type === 'code' ? <span className="field-type">{field.language ?? 'code'}</span> : null}
       </label>
-      {field.type === 'select' ? (<div className="select-wrap">
-          <select id={id} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)}>
-            {(field.options ?? []).map((option) => (<option key={option.value} value={option.value}>
-                {option.label}
-              </option>))}
-          </select>
-        </div>) : field.type === 'number' ? (<input id={id} type="number" value={value === null || value === undefined ? '' : String(value)} min={field.min} max={field.max} placeholder={field.placeholder} onChange={(event) => onChange(event.target.value === '' ? '' : Number(event.target.value))}/>) : field.type === 'json' ? (<JsonField field={field} value={value} onChange={onChange}/>) : field.type === 'code' ? (<CodeField field={field} value={String(value ?? '')} onChange={onChange} large={layout === 'modal'} onExpand={layout === 'inspector' ? onExpandCode : undefined}/>) : field.type === 'textarea' ? (<textarea id={id} rows={field.rows ?? 4} value={String(value ?? '')} placeholder={field.placeholder} spellCheck={false} onChange={(event) => onChange(event.target.value)}/>) : field.name === 'cron' ? (<CronScheduleEditor value={String(value ?? '')} onChange={onChange}/>) : (<input id={id} type={field.type === 'password' ? 'password' : 'text'} value={String(value ?? '')} placeholder={field.placeholder} spellCheck={false} onChange={(event) => onChange(event.target.value)}/>)}
+      {field.type === 'select' ? (<Select id={id} className="field-select" value={String(value ?? '')} options={(field.options ?? []).map((option) => ({ value: option.value, label: option.label }))} onChange={(next) => onChange(next)}/>) : field.type === 'number' ? (<InputNumber id={id} className="field-number" value={value === null || value === undefined || value === '' ? null : Number(value)} min={field.min} max={field.max} placeholder={field.placeholder} onChange={(next) => onChange(next === null ? '' : next)}/>) : field.type === 'json' ? (<JsonField field={field} value={value} onChange={onChange}/>) : field.type === 'code' ? (<CodeField field={field} value={String(value ?? '')} onChange={onChange} large={layout === 'modal'} onExpand={layout === 'inspector' ? onExpandCode : undefined}/>) : field.type === 'textarea' ? (<Input.TextArea id={id} rows={field.rows ?? 4} value={String(value ?? '')} placeholder={field.placeholder} spellCheck={false} onChange={(event) => onChange(event.target.value)}/>) : field.name === 'cron' ? (<CronScheduleEditor value={String(value ?? '')} onChange={onChange}/>) : (<Input id={id} type={field.type === 'password' ? 'password' : 'text'} value={String(value ?? '')} placeholder={field.placeholder} spellCheck={false} onChange={(event) => onChange(event.target.value)}/>)}
       {help}
     </div>);
 }
-function JsonField({ field, value, onChange, }) {
+
+function JsonField({ field, value, onChange }) {
     const format = (input) => {
         if (input === null || input === undefined)
             return '{}';
@@ -134,24 +133,19 @@ function JsonField({ field, value, onChange, }) {
     return (<div className={cn('json-field', error && 'json-field-invalid')}>
       <div className="json-toolbar">
         <span>
-          <Braces size={13}/> JSON
+          <CodeOutlined/> JSON
         </span>
-        <button type="button" onClick={pretty}>
-          Format
-        </button>
+        <Button size="small" type="text" icon={<FormatPainterOutlined/>} onClick={pretty}>Format</Button>
       </div>
-      <textarea rows={Math.max(4, draft.split('\n').length)} value={draft} spellCheck={false} placeholder={field.placeholder ?? '{}'} onChange={(event) => update(event.target.value)}/>
-      {error ? (<span className="json-error">
-          <TriangleAlert size={12}/> {error}
-        </span>) : null}
+      <Input.TextArea rows={Math.max(4, draft.split('\n').length)} value={draft} spellCheck={false} placeholder={field.placeholder ?? '{}'} onChange={(event) => update(event.target.value)}/>
+      {error ? (<Alert type="error" showIcon title={error}/>) : null}
     </div>);
 }
-function CodeField({ field, value, onChange, large, onExpand, }) {
+
+function CodeField({ field, value, onChange, large, onExpand }) {
     const gutterRef = useRef(null);
     const textareaRef = useRef(null);
-    const [validation, setValidation] = useState({
-        state: 'idle',
-    });
+    const [validation, setValidation] = useState({ state: 'idle' });
     const lines = Math.max(value.split('\n').length, field.rows ?? (large ? 18 : 12));
     const isJavascript = (field.language ?? '').toLowerCase().includes('javascript');
     useEffect(() => {
@@ -173,30 +167,26 @@ function CodeField({ field, value, onChange, large, onExpand, }) {
     return (<div className={cn('code-field', large && 'code-field-large')}>
       <div className="code-toolbar">
         <span>
-          <Code2 size={13}/> {field.language ?? 'code'}
+          <CodeOutlined/> {field.language ?? 'code'}
         </span>
         <div className="code-toolbar-actions">
           {isJavascript ? (<>
-              {validation.state !== 'idle' ? (<span className={cn('validation', `validation-${validation.state}`)}>
-                  {validation.state === 'checking' ? <Loader2 size={12} className="spin"/> : null}
-                  {validation.state === 'valid' ? <CheckCircle2 size={12}/> : null}
-                  {validation.state === 'invalid' ? <TriangleAlert size={12}/> : null}
-                  {validation.state === 'checking' ? 'Checking…' : validation.message}
-                </span>) : null}
-              <button type="button" onClick={validate}>
-                <Wand2 size={12}/> Check syntax
-              </button>
+              {validation.state !== 'idle' ? (<Tag color={validation.state === 'valid' ? 'green' : validation.state === 'invalid' ? 'red' : 'default'} variant="filled" className="validation">
+                {validation.state === 'checking' ? <Spin size="small" indicator={<LoadingOutlined spin/>}/> : null}
+                {validation.state === 'valid' ? <CheckCircleOutlined/> : null}
+                {validation.state === 'invalid' ? <WarningOutlined/> : null}
+                {validation.state === 'checking' ? 'Checking…' : validation.message}
+              </Tag>) : null}
+              <Button size="small" type="text" icon={<CheckOutlined/>} onClick={validate}>Check syntax</Button>
             </>) : null}
-          {onExpand ? (<button type="button" onClick={onExpand}>
-              <Maximize2 size={12}/> Expand
-            </button>) : null}
+          {onExpand ? (<Button size="small" type="text" icon={<ExpandOutlined/>} onClick={onExpand}>Expand</Button>) : null}
         </div>
       </div>
       <div className="code-editor">
         <div className="code-gutter" ref={gutterRef} aria-hidden="true">
           {Array.from({ length: lines }, (_, index) => (<span key={index}>{index + 1}</span>))}
         </div>
-        <textarea ref={textareaRef} id={`field-${field.name}`} value={value} rows={lines} spellCheck={false} wrap="off" onChange={(event) => onChange(event.target.value)} onScroll={(event) => {
+        <Input.TextArea ref={textareaRef} id={`field-${field.name}`} value={value} rows={lines} spellCheck={false} wrap="off" onChange={(event) => onChange(event.target.value)} onScroll={(event) => {
             if (gutterRef.current)
                 gutterRef.current.scrollTop = event.currentTarget.scrollTop;
         }} onKeyDown={(event) => {

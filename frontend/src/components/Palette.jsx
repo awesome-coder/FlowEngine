@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, GripVertical, Plus, Search, Sparkles, X } from 'lucide-react';
+import { Button, Collapse, Empty, Input, Tag, Tooltip } from 'antd';
+import { BulbOutlined, DragOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { categoryOrder, cn } from '../utils';
 import { iconFor } from '../icons';
+
 export function Palette({ definitions, onAdd, onOpenHelp, open }) {
     const [search, setSearch] = useState('');
-    const [collapsed, setCollapsed] = useState(new Set());
+    const [collapsed, setCollapsed] = useState([]);
     const grouped = useMemo(() => {
         const term = search.trim().toLowerCase();
         const filtered = definitions.filter((definition) => {
@@ -23,89 +25,72 @@ export function Palette({ definitions, onAdd, onOpenHelp, open }) {
         }
         return [...map.entries()].sort((a, b) => categoryOrder(a[0]) - categoryOrder(b[0]));
     }, [definitions, search]);
-    const toggle = (category) => {
-        setCollapsed((current) => {
-            const next = new Set(current);
-            if (next.has(category))
-                next.delete(category);
-            else
-                next.add(category);
-            return next;
-        });
-    };
     const total = definitions.length;
     const shown = grouped.reduce((count, [, list]) => count + list.length, 0);
+    const collapseItems = grouped.map(([category, nodes]) => ({
+        key: category,
+        label: (<span className="palette-group-head">
+            <span>{category}</span>
+            <Tag variant="filled">{nodes.length}</Tag>
+          </span>),
+        children: (<div className="palette-items">
+          {nodes.map((definition) => {
+                const Icon = iconFor(definition.icon);
+                return (<Button key={definition.type} type="text" className="palette-node" draggable onDragStart={(event) => {
+                        event.dataTransfer.setData('application/flowengine-node', definition.type);
+                        event.dataTransfer.setData('text/plain', definition.type);
+                        event.dataTransfer.effectAllowed = 'copy';
+                    }} onClick={() => onAdd(definition)} title={definition.description} block>
+              <span className="palette-node-icon" style={{ background: `${definition.color}18`, color: definition.color }}>
+                <Icon size={17} strokeWidth={2}/>
+              </span>
+              <span className="palette-node-copy">
+                <span className="palette-node-title">
+                  {definition.name}
+                  {definition.badge ? <em>{definition.badge}</em> : null}
+                </span>
+                <span className="palette-node-sub">{definition.description}</span>
+              </span>
+              <DragOutlined className="palette-grip"/>
+              <PlusOutlined className="palette-add"/>
+            </Button>);
+            })}
+        </div>),
+    }));
     return (<aside className={cn('palette', open && 'palette-open')} aria-label="Node palette">
       <div className="palette-head">
         <div>
           <h2>Node palette</h2>
           <p>{search ? `${shown} of ${total} nodes` : `${total} nodes ready`}</p>
         </div>
-        <span className="palette-kicker">
-          <Sparkles size={12}/> Drag
-        </span>
+        <Tag color="purple" variant="filled" icon={<BulbOutlined/>}>Drag</Tag>
       </div>
 
       <div className="palette-search">
-        <Search size={15}/>
-        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search nodes…" spellCheck={false} aria-label="Search nodes"/>
-        {search ? (<button type="button" onClick={() => setSearch('')} aria-label="Clear search">
-            <X size={13}/>
-          </button>) : (<kbd>/</kbd>)}
+        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search nodes…" spellCheck={false} aria-label="Search nodes" prefix={<SearchOutlined/>} allowClear/>
       </div>
 
       <div className="palette-list">
-        {grouped.map(([category, nodes]) => {
-            const isCollapsed = collapsed.has(category);
-            return (<section key={category} className="palette-group">
-              <button type="button" className="palette-group-head" onClick={() => toggle(category)}>
-                {isCollapsed ? <ChevronRight size={13}/> : <ChevronDown size={13}/>}
-                <span>{category}</span>
-                <span className="palette-group-count">{nodes.length}</span>
-              </button>
-              {!isCollapsed ? (<div className="palette-items">
-                  {nodes.map((definition) => {
-                        const Icon = iconFor(definition.icon);
-                        return (<button key={definition.type} type="button" className="palette-node" draggable onDragStart={(event) => {
-                                event.dataTransfer.setData('application/flowengine-node', definition.type);
-                                event.dataTransfer.setData('text/plain', definition.type);
-                                event.dataTransfer.effectAllowed = 'copy';
-                            }} onClick={() => onAdd(definition)} title={definition.description}>
-                        <span className="palette-node-icon" style={{ background: `${definition.color}18`, color: definition.color }}>
-                          <Icon size={17} strokeWidth={2}/>
-                        </span>
-                        <span className="palette-node-copy">
-                          <span className="palette-node-title">
-                            {definition.name}
-                            {definition.badge ? <em>{definition.badge}</em> : null}
-                          </span>
-                          <span className="palette-node-sub">{definition.description}</span>
-                        </span>
-                        <GripVertical size={13} className="palette-grip"/>
-                        <span className="palette-add">
-                          <Plus size={13}/>
-                        </span>
-                      </button>);
-                    })}
-                </div>) : null}
-            </section>);
-        })}
-        {grouped.length === 0 ? (<div className="palette-empty">
-            <Search size={22}/>
-            <strong>No nodes found</strong>
-            <span>Try another search term.</span>
-          </div>) : null}
+        {grouped.length ? (<Collapse className="palette-collapse" ghost activeKey={collapsed.length === 0 ? grouped.map(([category]) => category) : grouped.map(([category]) => category).filter((category) => !collapsed.includes(category))} items={collapseItems} onChange={(keys) => {
+                const all = grouped.map(([category]) => category);
+                setCollapsed(all.filter((category) => !keys.includes(category)));
+            }}/>) : (<div className="palette-empty">
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No nodes found"/>
+          </div>)}
       </div>
 
-      <button type="button" className="palette-footer" onClick={onOpenHelp}>
-        <span className="palette-footer-icon">
-          <Sparkles size={14}/>
-        </span>
-        <span>
-          <strong>Build a custom node</strong>
-          <small>Java SPI or drop-in JavaScript</small>
-        </span>
-        <span className="palette-footer-arrow">→</span>
-      </button>
+      <Tooltip title="Build a custom node">
+        <Button type="text" className="palette-footer" onClick={onOpenHelp} block>
+          <span className="palette-footer-icon">
+            <BulbOutlined/>
+          </span>
+          <span>
+            <strong>Build a custom node</strong>
+            <small>Java SPI or drop-in JavaScript</small>
+          </span>
+          <span className="palette-footer-arrow">→</span>
+        </Button>
+      </Tooltip>
     </aside>);
 }
+

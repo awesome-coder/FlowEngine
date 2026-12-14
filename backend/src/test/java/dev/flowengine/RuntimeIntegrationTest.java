@@ -389,6 +389,126 @@ class RuntimeIntegrationTest {
     }
 
     @Test
+    void calculateNodeCombinesThreeInputsWithExpression() throws Exception {
+        Map<String, Object> calculateConfig = new LinkedHashMap<>();
+        calculateConfig.put("operation", "expression");
+        calculateConfig.put("expression", "(a + b) * c");
+        calculateConfig.put("property", "payload");
+        calculateConfig.put("resultProperty", "payload");
+        calculateConfig.put("decimals", -1);
+        calculateConfig.put("combineTimeout", 3000);
+        FlowNode calculate = new FlowNode("calculate", "calculate", "Calculate", 300, 0, calculateConfig);
+        calculate.setInputCount(3);
+
+        Map<String, Object> debugConfig = new LinkedHashMap<>();
+        debugConfig.put("property", "payload");
+        Workspace.Flow flow = new Workspace.Flow();
+        flow.setId("flow-calculate");
+        flow.setName("Calculate");
+        flow.setNodes(List.of(
+                injectNode("inject-a", "A", "2"),
+                injectNode("inject-b", "B", "3"),
+                injectNode("inject-c", "C", "4"),
+                calculate,
+                new FlowNode("calculate-debug", "debug", "Calculate Debug", 600, 0, debugConfig)
+        ));
+        flow.setEdges(List.of(
+                new FlowEdge("e1", "inject-a", "calculate", 0, 0),
+                new FlowEdge("e2", "inject-b", "calculate", 0, 1),
+                new FlowEdge("e3", "inject-c", "calculate", 0, 2),
+                new FlowEdge("e4", "calculate", "calculate-debug", 0, 0)
+        ));
+
+        runtime.deploy(workspaceWith(flow));
+        assertTrue(runtime.trigger("flow-calculate", "inject-a"));
+        assertTrue(runtime.trigger("flow-calculate", "inject-b"));
+        Thread.sleep(200);
+        assertTrue(runtime.events().recentDebug(20).stream()
+                .noneMatch(event -> "calculate-debug".equals(event.get("nodeId"))));
+        assertTrue(runtime.trigger("flow-calculate", "inject-c"));
+        awaitDebug("calculate-debug", 8000);
+        String json = mapper.writeValueAsString(runtime.events().recentDebug(20));
+        assertTrue(json.contains("\"value\":20"), json);
+    }
+
+    @Test
+    void calculateNodeAddsAllInputs() throws Exception {
+        Map<String, Object> calculateConfig = new LinkedHashMap<>();
+        calculateConfig.put("operation", "add");
+        calculateConfig.put("property", "payload");
+        calculateConfig.put("resultProperty", "payload");
+        calculateConfig.put("combineTimeout", 3000);
+        FlowNode calculate = new FlowNode("calculate-add", "calculate", "Calculate Add", 300, 0, calculateConfig);
+        Map<String, Object> debugConfig = new LinkedHashMap<>();
+        debugConfig.put("property", "payload");
+        Workspace.Flow flow = new Workspace.Flow();
+        flow.setId("flow-calculate-add");
+        flow.setName("Calculate Add");
+        flow.setNodes(List.of(
+                injectNode("inject-add-a", "Add A", "2.5"),
+                injectNode("inject-add-b", "Add B", "3.5"),
+                calculate,
+                new FlowNode("calculate-add-debug", "debug", "Calculate Add Debug", 600, 0, debugConfig)
+        ));
+        flow.setEdges(List.of(
+                new FlowEdge("e1", "inject-add-a", "calculate-add", 0, 0),
+                new FlowEdge("e2", "inject-add-b", "calculate-add", 0, 1),
+                new FlowEdge("e3", "calculate-add", "calculate-add-debug", 0, 0)
+        ));
+
+        runtime.deploy(workspaceWith(flow));
+        assertTrue(runtime.trigger("flow-calculate-add", "inject-add-a"));
+        assertTrue(runtime.trigger("flow-calculate-add", "inject-add-b"));
+        awaitDebug("calculate-add-debug", 8000);
+        String json = mapper.writeValueAsString(runtime.events().recentDebug(20));
+        assertTrue(json.contains("\"value\":6"), json);
+    }
+
+    @Test
+    void calculateNodeSupportsAllFixedOperations() throws Exception {
+        Map<String, Double> expected = new LinkedHashMap<>();
+        expected.put("add", 5.0);
+        expected.put("subtract", 1.0);
+        expected.put("multiply", 6.0);
+        expected.put("divide", 1.5);
+        for (Map.Entry<String, Double> entry : expected.entrySet()) {
+            String operation = entry.getKey();
+            Map<String, Object> config = new LinkedHashMap<>();
+            config.put("operation", operation);
+            config.put("combineTimeout", 3000);
+            FlowNode calculate = new FlowNode("calc-" + operation, "calculate", "Calculate " + operation, 300, 0, config);
+            Map<String, Object> debugConfig = new LinkedHashMap<>();
+            debugConfig.put("property", "payload");
+            Workspace.Flow flow = new Workspace.Flow();
+            flow.setId("flow-calc-" + operation);
+            flow.setName("Calculate " + operation);
+            flow.setNodes(List.of(
+                    injectNode("calc-a-" + operation, "A", "3"),
+                    injectNode("calc-b-" + operation, "B", "2"),
+                    calculate,
+                    new FlowNode("calc-debug-" + operation, "debug", "Calculate Debug", 600, 0, debugConfig)
+            ));
+            flow.setEdges(List.of(
+                    new FlowEdge("e1", "calc-a-" + operation, "calc-" + operation, 0, 0),
+                    new FlowEdge("e2", "calc-b-" + operation, "calc-" + operation, 0, 1),
+                    new FlowEdge("e3", "calc-" + operation, "calc-debug-" + operation, 0, 0)
+            ));
+            runtime.deploy(workspaceWith(flow));
+            assertTrue(runtime.trigger("flow-calc-" + operation, "calc-a-" + operation));
+            assertTrue(runtime.trigger("flow-calc-" + operation, "calc-b-" + operation));
+            awaitDebug("calc-debug-" + operation, 8000);
+            @SuppressWarnings("unchecked")
+            Map<String, Object> event = runtime.events().recentDebug(50).stream()
+                    .filter(item -> ("calc-debug-" + operation).equals(item.get("nodeId")))
+                    .findFirst()
+                    .orElseThrow();
+            @SuppressWarnings("unchecked")
+            Map<String, Object> data = (Map<String, Object>) event.get("data");
+            assertEquals(entry.getValue(), ((Number) data.get("value")).doubleValue(), 0.0001, operation);
+        }
+    }
+
+    @Test
     void invalidPortOverrideFailsDeployment() {
         Map<String, Object> functionConfig = new LinkedHashMap<>();
         functionConfig.put("code", "return msg;");

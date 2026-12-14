@@ -31,7 +31,7 @@ public class NodeRegistry {
 
     private static final Logger log = LoggerFactory.getLogger(NodeRegistry.class);
     private static final List<String> CATEGORY_ORDER = List.of(
-            "Input", "Common", "Function", "Network", "Output", "Custom");
+            "Input", "Common", "Function", "Logic", "Network", "Output", "Custom");
 
     private final List<NodeModule> builtins;
     private final JsPluginLoader jsPluginLoader;

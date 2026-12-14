@@ -1,22 +1,22 @@
-import { Activity, Bug, SlidersHorizontal, X } from 'lucide-react';
-import { cn } from '../utils';
+import { Badge, Button, Tabs, Tooltip } from 'antd';
+import { BugOutlined, CloseOutlined, DashboardOutlined, SlidersOutlined } from '@ant-design/icons';
+
 export function RightPanel({ activeTab, onTab, onClose, debugCount, errorCount, children }) {
+    const label = (text, icon, badge) => (<span className="right-tab-label">
+      {icon}
+      {text}
+      {badge ? <Badge count={badge} size="small" color={errorCount > 0 ? '#dc2626' : '#4f46e5'}/> : null}
+    </span>);
+    const items = [
+        { key: 'inspector', label: label('Inspector', <SlidersOutlined/>), children: activeTab === 'inspector' ? children : null },
+        { key: 'debug', label: label('Debug', <BugOutlined/>, debugCount), children: activeTab === 'debug' ? children : null },
+        { key: 'runtime', label: label('Runtime', <DashboardOutlined/>), children: activeTab === 'runtime' ? children : null },
+    ];
     return (<aside className="right-panel">
-      <div className="right-panel-tabs">
-        <button type="button" className={cn('right-tab', activeTab === 'inspector' && 'right-tab-active')} onClick={() => onTab('inspector')}>
-          <SlidersHorizontal size={14}/> Inspector
-        </button>
-        <button type="button" className={cn('right-tab', activeTab === 'debug' && 'right-tab-active')} onClick={() => onTab('debug')}>
-          <Bug size={14}/> Debug
-          {debugCount > 0 ? <span className={cn('right-tab-badge', errorCount > 0 && 'right-tab-badge-error')}>{debugCount}</span> : null}
-        </button>
-        <button type="button" className={cn('right-tab', activeTab === 'runtime' && 'right-tab-active')} onClick={() => onTab('runtime')}>
-          <Activity size={14}/> Runtime
-        </button>
-        <button type="button" className="icon-button right-panel-close" onClick={onClose} title="Hide panel">
-          <X size={15}/>
-        </button>
-      </div>
-      <div className="right-panel-content">{children}</div>
+      <Tabs className="antd-right-tabs" activeKey={activeTab} items={items} onChange={onTab} tabBarGutter={2} tabBarExtraContent={{
+            right: (<Tooltip title="Hide panel">
+                <Button type="text" shape="circle" size="small" icon={<CloseOutlined/>} onClick={onClose}/>
+              </Tooltip>),
+        }}/>
     </aside>);
 }

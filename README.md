@@ -12,6 +12,7 @@ FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：React 负�
 - **数据驱动配置**：节点表单由后端 `NodeDefinition` 生成，支持文本、数字、开关、下拉、JSON、代码编辑器，插件新增字段无需改前端。
 - **完整运行时**：部署快照、异步消息分发、连线多路复用、防止环路、延时调度、节点状态与 Debug 实时推送。
 - **JavaScript Function 节点**：`msg`、`node.send/status/warn/error`、`context/flow/global`、`env`，有指令数上限与 Java 类访问隔离。
+- **逻辑计算节点 Calculate**：多点输入按 `+ − × ÷` 固定运算或自定义表达式计算，支持小数精度与输入等待超时。
 - **HTTP 工作流**：`HTTP In` / `HTTP Response` / `HTTP Request`，支持 JSON、表单、query、`:path` 参数和跨域调用。
 - **MQTT 节点**：`MQTT In` / `MQTT Out`，支持 tcp/ssl/ws/wss、QoS 0/1/2、retain、认证、JSON 自动解析和自动重连。
 - **SQLite 持久化**：工作区、Flow、节点与连线规范化写入 SQLite，保存事务化，旧版 `workspace.json` 自动迁移。
@@ -27,7 +28,7 @@ FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：React 负�
 
 | 层 | 技术 |
 | --- | --- |
-| 前端 | React 19、JavaScript / JSX、Vite、@xyflow/react、lucide-react |
+| 前端 | React 19、Ant Design 6、JavaScript / JSX、Vite、@xyflow/react、lucide-react |
 | 后端 | Java 21+、Spring Boot 3.5、Spring Web / WebSocket |
 | 脚本 | Mozilla Rhino 1.9（JVM 内嵌 JavaScript） |
 | MQTT | Eclipse Paho MQTT v3（MQTT 3.1.1） |
@@ -217,6 +218,68 @@ return msg;
 - 如果希望每个输入消息独立执行，将 `Input mode` 改为 `Each message separately`。
 - 超时时间可在 Function 节点属性中通过 `Combine timeout (ms)` 调整。
 
+## Calculate 逻辑计算节点
+
+`Calculate` 节点位于 **Logic** 分组，默认有 2 个输入端口（可在 Ports 中配置为最多 8 个），用于对多个上游节点的数值做计算。
+
+支持两种计算方式：
+
+### 固定运算
+
+`Operation` 选择：
+
+- `Add all inputs`：全部输入相加
+- `Subtract (first − others)`：第一个输入依次减去其余输入
+- `Multiply all inputs`：全部输入相乘
+- `Divide (first ÷ others)`：第一个输入依次除以其余输入
+
+### 自定义表达式
+
+`Operation` 选择 `Custom expression`，变量按输入端口顺序对应：
+
+```text
+a / input1  = 第 1 个输入
+b / input2  = 第 2 个输入
+c / input3  = 第 3 个输入
+...
+```
+
+支持：
+
+```text
++ - * / %   括号   小数   正负号
+```
+
+示例：
+
+```text
+(a + b) * c
+(a + b) / 2
+a * b - c
+```
+
+三个上游节点分别连接 input 1、input 2、input 3，输入值为 `2`、`3`、`4`，表达式 `(a + b) * c` 的结果为 **20**。
+
+### 配置项
+
+- **Input property**：从输入消息读取数值的属性路径，默认 `payload`。
+- **Result property**：计算结果写入消息的属性路径，默认 `payload`。
+- **Decimal places**：结果保留小数位，默认 `2`；设为 `-1` 保留完整精度。
+- **Wait timeout (ms)**：等待所有输入端口的最长时间，默认 `5000`。
+
+### 运行规则
+
+- 节点会等待所有配置的输入端口各收到一条消息后再计算。
+- 同一输入端口在等待期间重复收到消息时，以最后一条为准。
+- 上游节点必须连接到不同的输入端口。
+- 非数字输入、除零、非法表达式或等待超时会在 Debug 面板产生错误。
+- 输出消息保留第一个输入消息的其他属性，并附带：
+  - `msg.values`：按端口顺序解析出的数值数组
+  - `msg.inputs`：按端口顺序的原始消息数组
+  - `msg.operation` / `msg.expression`：本次使用的计算方式
+
+![Calculate node](docs/calculate.png)
+
 ## Inject 的 Cron 定时
 
 Inject 的 **Schedule** 支持两种模式：
@@ -329,7 +392,7 @@ FlowEngine/
 │   │   ├── events/           WebSocket 事件发布
 │   │   ├── js/               Rhino 沙箱与 JS API
 │   │   ├── model/            工作区、节点、定义模型
-│   │   ├── nodes/            14 个内置节点（含 MQTT In/Out）
+│   │   ├── nodes/            15 个内置节点（含 MQTT In/Out、Calculate）
 │   │   ├── mqtt/             MQTT 客户端、连接生命周期、订阅
 │   │   ├── plugins/          JS / Java JAR 插件加载
 │   │   ├── runtime/          部署、调度、消息引擎
@@ -376,7 +439,6 @@ cd backend
 .\mvnw.cmd test
 
 cd ..\frontend
-npm.cmd run typecheck
 npm.cmd run build
 ```
 

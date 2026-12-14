@@ -1,27 +1,21 @@
-import { Copy, FileCode2, Info, Play, Trash2 } from 'lucide-react';
+import { Button, Descriptions, Input, Tag } from 'antd';
+import { CopyOutlined, DeleteOutlined, FileTextOutlined, InfoCircleOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { effectiveInputs, effectiveOutputs, nodeStatusColor } from '../utils';
 import { iconFor } from '../icons';
 import { Badge } from './Primitives';
 import { Modal } from './Modal';
 import { NodeConfigForm } from './NodeConfigForm';
 import { PortConfigurator } from './PortConfigurator';
-export function NodeSettingsModal({ node, definition, status, onClose, onChangeName, onChangeConfig, onChangePorts, onDelete, onDuplicate, onTrigger, deployed, }) {
+
+export function NodeSettingsModal({ node, definition, status, onClose, onChangeName, onChangeConfig, onChangePorts, onDelete, onDuplicate, onTrigger, deployed }) {
     const Icon = iconFor(definition.icon);
     const isJs = definition.source === 'javascript' || node.type === 'function';
     return (<Modal title={`${definition.name} node`} subtitle="Changes are applied to the draft immediately." icon={definition.icon} accent={definition.color} size="xl" onClose={onClose} footer={<>
-          <button type="button" className="button button-danger-ghost" onClick={onDelete}>
-            <Trash2 size={13}/> Delete
-          </button>
-          <button type="button" className="button" onClick={onDuplicate}>
-            <Copy size={13}/> Duplicate
-          </button>
+          <Button danger type="text" icon={<DeleteOutlined/>} onClick={onDelete}>Delete</Button>
+          <Button icon={<CopyOutlined/>} onClick={onDuplicate}>Duplicate</Button>
           <span className="modal-footer-spacer"/>
-          {node.type === 'inject' ? (<button type="button" className="button" onClick={onTrigger} disabled={!deployed}>
-              <Play size={13} fill="currentColor"/> Trigger
-            </button>) : null}
-          <button type="button" className="button button-primary" onClick={onClose}>
-            Done
-          </button>
+          {node.type === 'inject' ? (<Button icon={<PlayCircleOutlined/>} onClick={onTrigger} disabled={!deployed}>Trigger</Button>) : null}
+          <Button type="primary" onClick={onClose}>Done</Button>
         </>}>
       <div className="node-settings-layout">
         <div className="node-settings-main">
@@ -31,7 +25,7 @@ export function NodeSettingsModal({ node, definition, status, onClose, onChangeN
             </span>
             <div>
               <label htmlFor="settings-node-name">Node name</label>
-              <input id="settings-node-name" value={node.name} onChange={(event) => onChangeName(event.target.value)} placeholder={definition.name}/>
+              <Input id="settings-node-name" value={node.name} onChange={(event) => onChangeName(event.target.value)} placeholder={definition.name}/>
               <span>
                 {definition.category} · <code>{node.id}</code>
               </span>
@@ -52,44 +46,23 @@ export function NodeSettingsModal({ node, definition, status, onClose, onChangeN
         <aside className="node-settings-aside">
           <div className="aside-card">
             <h3>
-              <Info size={14}/> About this node
+              <InfoCircleOutlined/> About this node
             </h3>
             <p>{definition.description}</p>
-            <dl>
-              <div>
-                <dt>Inputs</dt>
-                <dd>{effectiveInputs(node, definition)}</dd>
-              </div>
-              <div>
-                <dt>Outputs</dt>
-                <dd>{effectiveOutputs(node, definition)}</dd>
-              </div>
-              <div>
-                <dt>Source</dt>
-                <dd>{definition.source === 'javascript' ? 'JavaScript plugin' : 'Java / Spring'}</dd>
-              </div>
-              {definition.plugin ? (<div>
-                  <dt>File</dt>
-                  <dd>
-                    <code>{definition.plugin}</code>
-                  </dd>
-                </div>) : null}
-            </dl>
+            <Descriptions size="small" column={1} items={[
+                { key: 'inputs', label: 'Inputs', children: effectiveInputs(node, definition) },
+                { key: 'outputs', label: 'Outputs', children: effectiveOutputs(node, definition) },
+                { key: 'source', label: 'Source', children: definition.source === 'javascript' ? 'JavaScript plugin' : 'Java / Spring' },
+                ...(definition.plugin ? [{ key: 'file', label: 'File', children: <code>{definition.plugin}</code> }] : []),
+            ]}/>
           </div>
 
           {isJs ? (<div className="aside-card aside-card-dark">
               <h3>
-                <FileCode2 size={14}/> Script API
+                <FileTextOutlined/> Script API
               </h3>
               <div className="api-chips">
-                <code>msg</code>
-                <code>node.send()</code>
-                <code>node.status()</code>
-                <code>node.warn()</code>
-                <code>context.get/set</code>
-                <code>flow.get/set</code>
-                <code>global.get/set</code>
-                <code>env.get</code>
+                {['msg', 'node.send()', 'node.status()', 'node.warn()', 'context.get/set', 'flow.get/set', 'global.get/set', 'env.get'].map((item) => (<Tag key={item} variant="filled">{item}</Tag>))}
               </div>
               <p className="aside-note">
                 Scripts execute in Sandboxed Rhino on the JVM. Return a message or call <code>node.send()</code> for

@@ -25,6 +25,6 @@ export default defineConfig({
     outDir: '../backend/src/main/resources/static',
     emptyOutDir: true,
     sourcemap: false,
-    chunkSizeWarningLimit: 700,
+    chunkSizeWarningLimit: 1800,
   },
 });

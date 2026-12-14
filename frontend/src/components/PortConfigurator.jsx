@@ -1,5 +1,7 @@
-import { ArrowDownLeft, ArrowUpRight, Minus, Plus } from 'lucide-react';
+import { ArrowDownOutlined, ArrowUpOutlined, MinusOutlined, PlusOutlined } from '@ant-design/icons';
+import { Button, InputNumber } from 'antd';
 import { cn, effectiveInputs, effectiveOutputs, maxInputs, maxOutputs } from '../utils';
+
 export function PortConfigurator({ node, definition, onChange, compact = false }) {
     const inputs = effectiveInputs(node, definition);
     const outputs = effectiveOutputs(node, definition);
@@ -24,13 +26,13 @@ export function PortConfigurator({ node, definition, onChange, compact = false }
         <span className="port-config-hint">0–{Math.max(inputMax, outputMax)}</span>
       </div>
       <div className="port-config-rows">
-        <PortRow label="Inputs" icon={<ArrowDownLeft size={14}/>} value={inputs} max={inputMax} onChange={(value) => change('input', value)}/>
-        <PortRow label="Outputs" icon={<ArrowUpRight size={14}/>} value={outputs} max={outputMax} onChange={(value) => change('output', value)}/>
+        <PortRow label="Inputs" icon={<ArrowDownOutlined/>} value={inputs} max={inputMax} onChange={(value) => change('input', value)}/>
+        <PortRow label="Outputs" icon={<ArrowUpOutlined/>} value={outputs} max={outputMax} onChange={(value) => change('output', value)}/>
       </div>
       {(node.inputCount !== undefined || node.outputCount !== undefined) ? (<p className="port-config-note">Decreasing a count removes wires outside the new port range.</p>) : null}
     </div>);
 }
-function PortRow({ label, icon, value, max, onChange, }) {
+function PortRow({ label, icon, value, max, onChange }) {
     const fixed = max === 0;
     return (<div className={cn('port-row', fixed && 'port-row-fixed')}>
       <span className="port-row-icon">{icon}</span>
@@ -39,13 +41,9 @@ function PortRow({ label, icon, value, max, onChange, }) {
         <span>{fixed ? 'Fixed at 0' : `0 – ${max}`}</span>
       </div>
       {fixed ? (<span className="port-fixed">—</span>) : (<div className="port-stepper">
-          <button type="button" onClick={() => onChange(value - 1)} disabled={value <= 0} aria-label={`Decrease ${label.toLowerCase()}`}>
-            <Minus size={12}/>
-          </button>
-          <input type="number" min={0} max={max} value={value} aria-label={`${label} count`} onChange={(event) => onChange(Number(event.target.value))}/>
-          <button type="button" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`Increase ${label.toLowerCase()}`}>
-            <Plus size={12}/>
-          </button>
+          <Button size="small" type="text" icon={<MinusOutlined/>} onClick={() => onChange(value - 1)} disabled={value <= 0} aria-label={`Decrease ${label.toLowerCase()}`}/>
+          <InputNumber size="small" min={0} max={max} controls={false} value={value} aria-label={`${label} count`} onChange={(next) => onChange(Number(next ?? 0))}/>
+          <Button size="small" type="text" icon={<PlusOutlined/>} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`Increase ${label.toLowerCase()}`}/>
         </div>)}
     </div>);
 }

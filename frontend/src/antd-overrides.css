@@ -1,0 +1,1037 @@
+/* Ant Design integration overrides — keep the FlowEngine visual language. */
+.ant-app {
+  height: 100%;
+}
+
+.ant-app > .app-shell {
+  height: 100%;
+}
+
+.app-shell.ant-layout,
+.ant-layout .workspace-body,
+.ant-layout .canvas-column {
+  min-height: 0;
+}
+
+.topbar.ant-layout-header {
+  line-height: normal;
+}
+
+.workspace-chip.ant-btn {
+  height: auto;
+  min-height: 40px;
+  padding: 5px 9px 5px 6px;
+  color: #e2e8f0;
+  background: transparent;
+  border-radius: 10px;
+}
+
+.workspace-chip.ant-btn:hover {
+  color: #f8fafc;
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.workspace-avatar.ant-avatar {
+  color: #c7d2fe;
+  background: linear-gradient(150deg, rgba(79, 70, 229, 0.5), rgba(124, 58, 237, 0.25));
+  border: 1px solid rgba(129, 140, 248, 0.32);
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.workspace-chip .workspace-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.workspace-chip .workspace-label {
+  color: #73819a;
+}
+
+.workspace-chip .workspace-copy strong {
+  color: #dbe4f2;
+}
+
+.topbar .ant-btn-text {
+  color: #8593aa;
+}
+
+.topbar .ant-btn-text:hover {
+  color: #f1f5f9 !important;
+  background: rgba(148, 163, 184, 0.14) !important;
+}
+
+.topbar .topbar-icon.ant-btn,
+.topbar .profile-button.ant-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border: 0;
+}
+
+.topbar .topbar-icon .anticon {
+  font-size: 17px;
+}
+
+.topbar .profile-button.ant-btn {
+  color: #c7d2fe;
+  background: rgba(99, 102, 241, 0.14);
+}
+
+.topbar .runtime-pill.ant-tag {
+  height: 27px;
+  margin: 0;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #aab8cf;
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.topbar .runtime-pill .ant-badge {
+  line-height: 1;
+}
+
+.topbar .save-button.ant-btn {
+  height: 34px;
+  padding: 0 12px;
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.topbar .save-button.ant-btn:hover {
+  color: #fff !important;
+  background: rgba(148, 163, 184, 0.18) !important;
+  border-color: rgba(148, 163, 184, 0.3) !important;
+}
+
+.topbar .deploy-button.ant-btn {
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #6366f1, #7c3aed) !important;
+  box-shadow: 0 5px 16px rgba(79, 70, 229, 0.3);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.topbar .deploy-button kbd {
+  padding: 1px 4px;
+  margin-left: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 8px;
+}
+
+.topbar-cloud .anticon {
+  font-size: 12px;
+}
+
+/* Flow tabs */
+.flow-tabs-bar {
+  height: 46px;
+  align-items: center;
+  padding: 0 14px;
+}
+
+.flow-tabs-bar .antd-flow-tabs {
+  flex: 1;
+  min-width: 0;
+  height: 45px;
+}
+
+.flow-tabs-bar .antd-flow-tabs > .ant-tabs-nav {
+  flex: 1;
+  height: 45px;
+  margin: 0;
+}
+
+.flow-tabs-bar .antd-flow-tabs > .ant-tabs-nav::before {
+  border-bottom: 0;
+}
+
+.flow-tabs-bar .antd-flow-tabs .ant-tabs-content-holder {
+  display: none;
+}
+
+.flow-tabs-bar .antd-flow-tabs .ant-tabs-tab {
+  padding: 0;
+  margin: 0 4px 0 0;
+}
+
+.flow-tabs-bar .antd-flow-tabs .ant-tabs-tab-btn {
+  color: #64748b;
+}
+
+.flow-tabs-bar .antd-flow-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: #4f46e5;
+}
+
+.flow-tab-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 11px;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+.flow-tab-label .flow-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: #cbd5e1;
+}
+
+.flow-tab-label .flow-tab-count {
+  min-width: 17px;
+  height: 16px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  font-size: 8.5px;
+  font-weight: 650;
+  color: #94a3b8;
+  background: #f1f5f9;
+}
+
+.flow-tab-label .flow-tab-dirty {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f59e0b;
+}
+
+.flow-tab-label .flow-tab-shortcut {
+  font-size: 8px;
+  color: #cbd5e1;
+  border: 1px solid #e2e8f0;
+  border-radius: 3px;
+  padding: 0 3px;
+  line-height: 12px;
+}
+
+.flow-tabs-actions .ant-btn {
+  height: 29px;
+  font-size: 10.5px;
+  color: #64748b;
+}
+
+/* Palette */
+.palette-search .ant-input-affix-wrapper {
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.palette-search .ant-input-affix-wrapper-focused {
+  box-shadow: none;
+}
+
+.palette-search .ant-input {
+  font-size: 11.5px;
+  background: transparent;
+}
+
+.palette-search .ant-input-prefix {
+  color: #94a3b8;
+}
+
+.palette-collapse .ant-collapse-item {
+  border-bottom: 0;
+}
+
+.palette-collapse .ant-collapse-header {
+  padding: 4px 7px !important;
+  align-items: center !important;
+}
+
+.palette-collapse .ant-collapse-content-box {
+  padding: 0 !important;
+}
+
+.palette-collapse .ant-collapse-expand-icon {
+  color: #94a3b8;
+}
+
+.palette-group-head {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 5px;
+  color: #8492a7;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.palette-group-head .ant-tag {
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 8.5px;
+  line-height: 16px;
+  color: #a6b1c2;
+  background: #f1f5f9;
+}
+
+.palette-node.ant-btn {
+  width: 100%;
+  height: auto;
+  min-height: 46px;
+  padding: 7px;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  text-align: left;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.palette-node.ant-btn:hover {
+  background: #f8fafc;
+  border-color: #e8edf4;
+}
+
+.palette-node .palette-node-copy {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+
+.palette-node .palette-node-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 650;
+  color: #1e293b;
+}
+
+.palette-node .palette-node-sub {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: #8b98ac;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-node .palette-grip {
+  opacity: 0;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+.palette-node:hover .palette-grip {
+  opacity: 1;
+}
+
+.palette-node .palette-add {
+  color: #c7d2fe;
+  font-size: 11px;
+}
+
+.palette-footer.ant-btn {
+  height: auto;
+  margin: 10px;
+  padding: 10px;
+  justify-content: flex-start;
+  gap: 9px;
+  border: 1px solid #e0e7ff;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #eef2ff, #f5f3ff 60%, #ecfeff);
+  text-align: left;
+  white-space: normal;
+}
+
+.palette-footer.ant-btn:hover {
+  background: linear-gradient(135deg, #eef2ff, #f5f3ff 60%, #ecfeff) !important;
+  border-color: #c7d2fe !important;
+}
+
+/* Right panel */
+.right-panel .antd-right-tabs {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.right-panel .antd-right-tabs > .ant-tabs-nav {
+  flex: none;
+  height: 45px;
+  margin: 0;
+  padding: 0 7px;
+  background: #fcfdff;
+  border-bottom: 1px solid var(--line);
+}
+
+.right-panel .antd-right-tabs > .ant-tabs-nav::before {
+  border-bottom: 0;
+}
+
+.right-panel .antd-right-tabs .ant-tabs-tab {
+  padding: 10px 9px;
+  margin: 0;
+}
+
+.right-panel .antd-right-tabs .ant-tabs-content-holder {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.right-panel .antd-right-tabs .ant-tabs-content,
+.right-panel .antd-right-tabs .ant-tabs-tabpane {
+  height: 100%;
+}
+
+.right-panel .antd-right-tabs .ant-tabs-tabpane {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.right-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.right-tab-label .ant-badge {
+  margin-left: 2px;
+}
+
+/* Inspector and forms */
+.inspector-name-input.ant-input {
+  height: 28px;
+  padding: 2px 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.inspector-pills .ant-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: #64748b;
+  background: #f1f5f9;
+  font-size: 9.5px;
+}
+
+.inspector .ant-input,
+.inspector .ant-select,
+.inspector .ant-input-number {
+  font-size: 12px;
+}
+
+.inspector .ant-select {
+  width: 100%;
+}
+
+.inspector .ant-input-number.field-number {
+  width: 100%;
+}
+
+.inspector .ant-form-item,
+.node-form .ant-form-item {
+  margin-bottom: 0;
+}
+
+.inspector-pills .ant-tag .anticon,
+.inspector-pills .ant-tag svg {
+  width: 12px;
+  height: 12px;
+}
+
+.inspector-actions .ant-btn {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 10.5px;
+}
+
+.inspector-divider .ant-btn {
+  height: 26px;
+  font-size: 10px;
+}
+
+.flow-stats .ant-statistic {
+  text-align: left;
+}
+
+.flow-stats .ant-statistic-title {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 9px;
+}
+
+.flow-stats .ant-statistic-content {
+  color: #1e293b;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.flow-stats .ant-statistic-content-prefix {
+  color: #64748b;
+  font-size: 14px;
+}
+
+/* Form controls */
+.node-form .ant-input,
+.node-form .ant-input-number,
+.node-form .ant-select {
+  font-size: 12px;
+}
+
+.node-form .ant-input-number {
+  width: 100%;
+}
+
+.node-form .ant-input-affix-wrapper {
+  font-size: 12px;
+}
+
+.node-form .field-switch {
+  align-items: center;
+}
+
+.port-stepper .ant-input-number {
+  width: 52px;
+}
+
+.port-stepper .ant-input-number-input {
+  height: 24px;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 11px;
+}
+
+.port-stepper .ant-btn {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+}
+
+.cron-editor .ant-select {
+  width: 100%;
+}
+
+.cron-editor .ant-input-number {
+  width: 74px;
+}
+
+.cron-presets .ant-btn {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+}
+
+.cron-expression.ant-space {
+  display: flex;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.cron-expression .ant-tag {
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+  white-space: normal;
+  background: transparent;
+}
+
+.cron-expression code {
+  color: var(--brand);
+  font-size: 10.5px;
+  word-break: break-word;
+}
+
+.cron-next .ant-tag {
+  margin: 0;
+  font-size: 10px;
+}
+
+.cron-next .cron-timezone {
+  margin-left: auto;
+}
+
+.cron-editor .ant-alert {
+  padding: 4px 8px;
+  font-size: 10px;
+}
+
+.cron-weekdays .ant-checkbox-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cron-weekdays .ant-checkbox-wrapper {
+  margin: 0;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 10px;
+}
+
+/* Debug */
+.debug-toolbar .ant-segmented {
+  font-size: 10.5px;
+}
+
+.debug-search .ant-btn {
+  height: 28px;
+  font-size: 10.5px;
+}
+
+.debug-live.ant-tag {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+}
+
+.debug-panel .ant-empty {
+  margin: 0;
+}
+
+.debug-panel .ant-empty-description {
+  color: #64748b;
+  font-size: 11px;
+}
+
+/* Runtime */
+.runtime-panel .ant-statistic-title {
+  color: #94a3b8;
+  font-size: 9px;
+}
+
+.runtime-panel .ant-statistic-content {
+  font-size: 18px;
+}
+
+.runtime-meta .anticon {
+  color: #94a3b8;
+}
+
+.runtime-section-head .ant-btn {
+  height: 28px;
+  font-size: 10.5px;
+}
+
+.runtime-panel .ant-list-item.plugin-row {
+  display: flex;
+  gap: 9px;
+  padding: 8px 4px;
+}
+
+.runtime-panel .ant-list-item-plugin-row {
+  padding: 0;
+}
+
+.runtime-panel .ant-empty {
+  margin: 20px 0;
+}
+
+.runtime-panel .ant-empty-description {
+  font-size: 11px;
+}
+
+.runtime-actions .ant-btn {
+  height: 30px;
+  font-size: 10.5px;
+}
+
+/* Status bar */
+.statusbar.ant-layout-footer {
+  height: 29px;
+  margin: 0;
+  padding: 0 13px;
+  line-height: normal;
+}
+
+.statusbar .ant-divider-vertical {
+  height: 12px;
+  margin: 0;
+}
+
+.statusbar .ant-tag {
+  height: 19px;
+  margin: 0;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 8.5px;
+  line-height: 1;
+}
+
+.statusbar .ant-tag.statusbar-connection,
+.statusbar .ant-tag.statusbar-runtime {
+  background: transparent;
+}
+
+/* Modals */
+.flow-modal .ant-modal-content {
+  padding: 0;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+}
+
+.flow-modal .ant-modal-header {
+  margin: 0;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+.flow-modal .ant-modal-title {
+  color: var(--ink);
+}
+
+.flow-modal .ant-modal-close {
+  top: 18px;
+  inset-inline-end: 18px;
+}
+
+.flow-modal .ant-modal-body {
+  padding: 0;
+}
+
+.flow-modal .modal-body {
+  max-height: calc(92vh - 150px);
+  overflow: auto;
+  padding: 18px 22px;
+}
+
+.flow-modal .ant-modal-footer {
+  margin: 0;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+
+.flow-modal .modal-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.flow-modal .modal-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.flow-modal .modal-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.flow-modal .modal-heading p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.flow-modal .modal-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  border-radius: 10px;
+  flex: none;
+}
+
+.flow-modal .modal-footer .ant-btn {
+  height: 32px;
+  font-size: 11px;
+}
+
+.flow-modal .modal-footer-spacer {
+  flex: 1;
+}
+
+/* Help tabs */
+.help-tabs > .ant-tabs-nav {
+  width: 190px;
+  padding: 4px 0;
+}
+
+.help-tabs .ant-tabs-tab {
+  justify-content: flex-start;
+  padding: 9px 10px;
+  border-radius: 8px;
+}
+
+.help-tabs .ant-tabs-ink-bar {
+  display: none;
+}
+
+.help-tabs .ant-tabs-tab-active {
+  background: var(--brand-soft);
+}
+
+.help-tabs .ant-tabs-tab-btn {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.help-code.ant-card {
+  margin: 10px 0;
+  border-color: var(--line);
+}
+
+.help-code .ant-card-body {
+  padding: 0;
+}
+
+.help-code pre {
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  background: #0f172a;
+  color: #cbd5e1;
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.help-table {
+  margin: 12px 0;
+}
+
+.step-card.ant-card,
+.extension-card.ant-card {
+  border-color: var(--line);
+}
+
+.help-callout.ant-alert {
+  margin-top: 14px;
+}
+
+/* Import/export */
+.ie-tabs.ant-segmented {
+  margin-bottom: 14px;
+}
+
+.file-drop.ant-upload-wrapper .ant-upload-drag {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+
+.import-view .ant-textarea,
+.export-view .ant-textarea {
+  margin-top: 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.import-view .ant-alert {
+  margin-top: 10px;
+}
+
+.export-summary.ant-space {
+  margin-bottom: 10px;
+}
+
+/* Canvas panles */
+.canvas-panel.canvas-tools .ant-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  color: #64748b;
+}
+
+.canvas-panel .ant-tag {
+  margin: 0;
+  font-size: 9px;
+  line-height: 17px;
+}
+
+.canvas-panel .node-trigger.ant-btn {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  padding: 0;
+}
+
+/* Boot */
+.boot-screen .ant-spin {
+  margin-top: 8px;
+}
+
+.boot-screen .ant-result {
+  padding: 20px;
+  max-width: 520px;
+}
+
+.boot-screen .ant-result-title {
+  color: #1e293b;
+}
+
+.boot-screen .ant-result-subtitle {
+  font-size: 11px;
+}
+
+.boot-screen .ant-result-icon {
+  margin-bottom: 12px;
+}
+/* Runtime panel with Ant Design statistics and descriptions */
+.runtime-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.runtime-stats .ant-statistic {
+  padding: 7px 8px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.runtime-stats .ant-statistic-title {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.runtime-stats .ant-statistic-content {
+  margin-top: 1px;
+  color: #1e293b;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.runtime-stats .ant-statistic-content-prefix {
+  margin-inline-end: 5px;
+  color: #818cf8;
+  font-size: 13px;
+}
+
+.runtime-health.ant-descriptions {
+  display: block;
+  margin: 0;
+}
+
+.runtime-health .ant-descriptions-view {
+  border: 0;
+}
+
+.runtime-health .ant-descriptions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.runtime-health .ant-descriptions-item {
+  flex: 1;
+  min-width: 90px;
+  padding: 7px 8px;
+  border: 1px solid #eef2f7;
+  border-radius: 7px;
+  background: #fbfcfe;
+}
+
+.runtime-health .ant-descriptions-item-label,
+.runtime-health .ant-descriptions-item-content {
+  display: block;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.runtime-health .ant-descriptions-item-label {
+  color: #a0adbe;
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.runtime-health .ant-descriptions-item-content {
+  margin-top: 2px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.runtime-warnings.ant-space {
+  display: flex;
+  margin-top: 7px;
+}
+
+.runtime-warnings .ant-alert {
+  padding: 5px 8px;
+  font-size: 10px;
+}
+.runtime-stats .ant-statistic-title,
+.runtime-stats .ant-statistic-content {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: block;
+}
+
+.runtime-stats .ant-statistic-content {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 1px;
+}
+
+.runtime-stats .ant-statistic-content-value,
+.runtime-stats .ant-statistic-content-prefix,
+.runtime-stats .ant-statistic-content span {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.runtime-stats .ant-statistic-content-prefix {
+  color: #818cf8;
+  font-size: 13px;
+  margin-inline-end: 0;
+}

@@ -1,10 +1,17 @@
+import { Badge as AntBadge, Spin, Tag } from 'antd';
 import { cn } from '../utils';
+
 export function Spinner({ size = 16, className }) {
-    return <span className={cn('spinner', className)} style={{ width: size, height: size }} aria-hidden="true"/>;
+    return <Spin size="small" className={className} style={{ fontSize: Math.max(10, size) }}/>;
 }
+
 export function StatusDot({ color = '#22c55e', pulse = false }) {
-    return <span className={cn('status-dot', pulse && 'status-dot-pulse')} style={{ background: color }}/>;
+    return <AntBadge status={pulse ? 'processing' : 'default'} color={color} />;
 }
-export function Badge({ children, tone = 'neutral', className, }) {
-    return <span className={cn('badge', `badge-${tone}`, className)}>{children}</span>;
+
+export function Badge({ children, tone = 'neutral', className }) {
+    const color = tone === 'green' ? 'green' : tone === 'red' ? 'red' : tone === 'amber' ? 'orange' : 'default';
+    return (<Tag className={cn('badge', className)} color={color} variant="filled">
+      {children}
+    </Tag>);
 }
