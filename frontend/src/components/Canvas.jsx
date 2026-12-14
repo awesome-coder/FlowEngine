@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Background, BackgroundVariant, Handle, MiniMap, Panel, Position, ReactFlow, getBezierPath, useReactFlow, useUpdateNodeInternals } from '@xyflow/react';
+import { Background, BackgroundVariant, Handle, MiniMap, Panel, Position, ReactFlow, SelectionMode, getBezierPath, useReactFlow, useUpdateNodeInternals } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Button, Tag, Tooltip } from 'antd';
-import { Crosshair, Maximize2, Minus, MousePointer2, Play, Plus, Sparkles, Workflow } from 'lucide-react';
+import { BoxSelect, Crosshair, Maximize2, Minus, MousePointer2, Play, Plus, Sparkles, Trash2, Workflow, X } from 'lucide-react';
 import { cn, effectiveInputs, effectiveOutputs, nodeStatusColor, summarizeNode } from '../utils';
 import { iconFor } from '../icons';
 const nodeTypes = { flowNode: FlowNodeCard };
 const edgeTypes = { flowEdge: FlowEdgeView };
-export function Canvas({ flow, definitions, statuses, activeNodes, selectedNodeId, selectedEdgeId, deployed, onMoveNode, onBeginNodeDrag, onRemoveNodes, onRemoveEdges, onConnect, onSelectNode, onSelectEdge, onOpenNode, onAddNodeAt, onTrigger, }) {
+export function Canvas({ flow, definitions, statuses, activeNodes, selectedNodeId, selectedEdgeId, selectionIds, deployed, onMoveNode, onBeginNodeDrag, onRemoveNodes, onRemoveEdges, onConnect, onSelectNode, onSelectEdge, onSelectionChange, onOpenNode, onAddNodeAt, onTrigger, }) {
     const { fitView, zoomIn, zoomOut, screenToFlowPosition, getViewport } = useReactFlow();
     const updateNodeInternals = useUpdateNodeInternals();
     const [dropActive, setDropActive] = useState(false);
     const [viewportZoom, setViewportZoom] = useState(1);
     const [nodeSizes, setNodeSizes] = useState({});
+    const [selectMode, setSelectMode] = useState(false);
     const previousFlow = useRef(null);
     const previousPortSignature = useRef('');
     const nodes = useMemo(() => flow.nodes.map((model) => {
@@ -21,7 +22,7 @@ export function Canvas({ flow, definitions, statuses, activeNodes, selectedNodeI
             id: model.id,
             type: 'flowNode',
             position: { x: model.x, y: model.y },
-            selected: model.id === selectedNodeId,
+            selected: model.id === selectedNodeId || selectionIds.includes(model.id),
             measured: nodeSizes[model.id],
             data: {
                 model,
@@ -43,7 +44,7 @@ export function Canvas({ flow, definitions, statuses, activeNodes, selectedNodeI
                 onTrigger,
             },
         };
-    }), [flow.nodes, definitions, selectedNodeId, statuses, activeNodes, onTrigger, nodeSizes, deployed]);
+    }), [flow.nodes, definitions, selectedNodeId, selectionIds, statuses, activeNodes, onTrigger, nodeSizes, deployed]);
     const edges = useMemo(() => flow.edges.map((model) => ({
         id: model.id,
         source: model.source,
@@ -96,12 +97,25 @@ export function Canvas({ flow, definitions, statuses, activeNodes, selectedNodeI
     }, [selectedNodeId, updateNodeInternals]);
     const handleNodesChange = useCallback((changes) => {
         const removed = [];
+        const selection = new Set(selectionIds);
+        let selectionChanged = false;
         for (const change of changes) {
             if (change.type === 'position' && change.position) {
                 onMoveNode(change.id, change.position.x, change.position.y);
             }
             else if (change.type === 'remove') {
                 removed.push(change.id);
+            }
+            else if (change.type === 'select') {
+                if (change.selected) {
+                    if (!selection.has(change.id)) {
+                        selection.add(change.id);
+                        selectionChanged = true;
+                    }
+                }
+                else if (selection.delete(change.id)) {
+                    selectionChanged = true;
+                }
             }
             else if (change.type === 'dimensions' && change.dimensions) {
                 setNodeSizes((current) => {
@@ -116,12 +130,14 @@ export function Canvas({ flow, definitions, statuses, activeNodes, selectedNodeI
                 });
             }
         }
+        if (selectionChanged)
+            onSelectionChange([...selection]);
         if (removed.length)
             onRemoveNodes(removed);
         if (changes.some((change) => change.type === 'dimensions')) {
             setViewportZoom(getViewport().zoom);
         }
-    }, [onMoveNode, onRemoveNodes, getViewport]);
+    }, [onMoveNode, onRemoveNodes, getViewport, selectionIds, onSelectionChange]);
     const handleEdgesChange = useCallback((changes) => {
         const removed = changes.filter((change) => change.type === 'remove').map((change) => change.id);
         if (removed.length)
@@ -157,7 +173,7 @@ export function Canvas({ flow, definitions, statuses, activeNodes, selectedNodeI
         }} onPaneClick={() => {
             onSelectNode(null);
             onSelectEdge(null);
-        }} onMoveEnd={(_, viewport) => setViewportZoom(viewport.zoom)} fitView fitViewOptions={{ padding: 0.22, maxZoom: 1.05 }} minZoom={0.3} maxZoom={1.8} snapToGrid snapGrid={[8, 8]} deleteKeyCode={null} selectionOnDrag={false} panOnScroll={false} zoomOnDoubleClick={false} defaultEdgeOptions={{ type: 'flowEdge' }} proOptions={{ hideAttribution: false }} className="flow-canvas">
+        }} onMoveEnd={(_, viewport) => setViewportZoom(viewport.zoom)} fitView fitViewOptions={{ padding: 0.22, maxZoom: 1.05 }} minZoom={0.3} maxZoom={1.8} snapToGrid snapGrid={[8, 8]} deleteKeyCode={null} selectionOnDrag={selectMode} selectionKeyCode={null} multiSelectionKeyCode={null} selectionMode={SelectionMode.Partial} panOnDrag={selectMode ? [1, 2] : true} onSelectionDragStart={onBeginNodeDrag} panOnScroll={false} zoomOnDoubleClick={false} defaultEdgeOptions={{ type: 'flowEdge' }} proOptions={{ hideAttribution: false }} className="flow-canvas">
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="#c7d2e4"/>
         <MiniMap className="canvas-minimap" pannable zoomable nodeStrokeWidth={2} nodeColor={(node) => node.data.definition?.color ?? '#94a3b8'} nodeBorderRadius={5} maskColor="rgba(241, 245, 249, 0.72)"/>
         <Panel position="top-left" className="canvas-panel canvas-context">
@@ -177,6 +193,10 @@ export function Canvas({ flow, definitions, statuses, activeNodes, selectedNodeI
         </Panel>
 
         <Panel position="top-right" className="canvas-panel canvas-tools">
+          <Tooltip title={selectMode ? 'Exit box select' : 'Box select: drag on the canvas to select several nodes'}>
+            <Button type="text" size="small" className={cn(selectMode && 'canvas-tool-active')} icon={<BoxSelect size={14}/>} onClick={() => setSelectMode((current) => !current)} aria-pressed={selectMode}/>
+          </Tooltip>
+          <span className="canvas-tools-divider"/>
           <Tooltip title="Fit to view">
             <Button type="text" size="small" icon={<Maximize2 size={14}/>} onClick={() => fitView({ padding: 0.22, duration: 350, maxZoom: 1.05 })}/>
           </Tooltip>
@@ -213,6 +233,14 @@ export function Canvas({ flow, definitions, statuses, activeNodes, selectedNodeI
             </div>
           </div>) : null}
 
+        {selectionIds.length > 0 ? (<Panel position="bottom-center" className="canvas-panel canvas-selection">
+            <span className="canvas-selection-count">
+              <strong>{selectionIds.length}</strong> node{selectionIds.length === 1 ? '' : 's'} selected
+            </span>
+            <Button danger size="small" icon={<Trash2 size={12}/>} onClick={() => onRemoveNodes(selectionIds)}>Delete</Button>
+            <Button type="text" size="small" icon={<X size={12}/>} onClick={() => onSelectionChange([])}>Clear</Button>
+          </Panel>) : null}
+
         <Panel position="bottom-left" className="canvas-panel canvas-hint">
           <span className="canvas-hint-key">⇧</span>
           <span>Drag to connect</span>
@@ -222,6 +250,9 @@ export function Canvas({ flow, definitions, statuses, activeNodes, selectedNodeI
           <span className="canvas-hint-dot"/>
           <span className="canvas-hint-key">⌘↵</span>
           <span>Deploy</span>
+          <span className="canvas-hint-dot"/>
+          <BoxSelect size={11}/>
+          <span>Box select</span>
         </Panel>
       </ReactFlow>
 

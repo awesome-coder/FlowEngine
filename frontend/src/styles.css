@@ -1204,7 +1204,13 @@ pre {
 }
 
 .flow-canvas {
+  --xy-selection-background-color: rgba(99, 102, 241, 0.08);
+  --xy-selection-border: 1px dashed rgba(99, 102, 241, 0.55);
   background: radial-gradient(900px 500px at 50% 20%, rgba(255, 255, 255, 0.6), transparent 70%);
+}
+
+.react-flow__pane.selection {
+  cursor: crosshair;
 }
 
 .react-flow__pane {
@@ -1337,6 +1343,26 @@ pre {
 
 .canvas-tools button:hover {
   background: #f1f5f9;
+  color: var(--ink);
+}
+
+.canvas-tools button.canvas-tool-active,
+.canvas-tools button.canvas-tool-active:hover {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+.canvas-selection {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 11px;
+  font-size: 10px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.canvas-selection-count strong {
   color: var(--ink);
 }
 

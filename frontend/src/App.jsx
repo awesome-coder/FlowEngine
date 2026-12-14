@@ -31,6 +31,7 @@ export default function App() {
     const [wsState, setWsState] = useState('connecting');
     const [selectedNodeId, setSelectedNodeId] = useState(null);
     const [selectedEdgeId, setSelectedEdgeId] = useState(null);
+    const [selectionIds, setSelectionIds] = useState([]);
     const [rightTab, setRightTab] = useState('inspector');
     const [rightOpen, setRightOpen] = useState(() => window.innerWidth > 1120);
     const [paletteOpen, setPaletteOpen] = useState(() => window.innerWidth > 1020);
@@ -341,6 +342,7 @@ export default function App() {
         setDirty(true);
         setSelectedNodeId(null);
         setSelectedEdgeId(null);
+        setSelectionIds([]);
         setModal(null);
         addToast('info', 'Undone');
     }, [addToast]);
@@ -358,12 +360,14 @@ export default function App() {
         setDirty(true);
         setSelectedNodeId(null);
         setSelectedEdgeId(null);
+        setSelectionIds([]);
         setModal(null);
         addToast('info', 'Redone');
     }, [addToast]);
     const openSettings = () => {
         setSelectedNodeId(null);
         setSelectedEdgeId(null);
+        setSelectionIds([]);
         setRightTab('inspector');
         setRightOpen(true);
     };
@@ -421,6 +425,7 @@ export default function App() {
             edges: flow.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
         }), { record });
         setSelectedNodeId((current) => (current === nodeId ? null : current));
+        setSelectionIds((current) => (current.includes(nodeId) ? current.filter((id) => id !== nodeId) : current));
         if (modal?.kind === 'node' && modal.nodeId === nodeId)
             setModal(null);
     }, [modal, updateActiveFlow]);
@@ -434,6 +439,7 @@ export default function App() {
             edges: flow.edges.filter((edge) => !set.has(edge.source) && !set.has(edge.target)),
         }), { record: true });
         setSelectedNodeId(null);
+        setSelectionIds([]);
     }, [updateActiveFlow]);
     const removeEdges = useCallback((edgeIds) => {
         if (!edgeIds.length)
@@ -549,6 +555,7 @@ export default function App() {
         setWorkspace(next);
         setSelectedNodeId(null);
         setSelectedEdgeId(null);
+        setSelectionIds([]);
         setRightTab('inspector');
     }, []);
     const renameFlow = useCallback((name) => {
@@ -585,10 +592,17 @@ export default function App() {
                 }), { record: true });
                 setSelectedNodeId(null);
                 setSelectedEdgeId(null);
+                setSelectionIds([]);
             },
         });
     }, [activeFlow, applyWorkspace, workspace]);
     const deleteSelection = useCallback(() => {
+        if (selectionIds.length) {
+            removeNodes(selectionIds);
+            setSelectedNodeId(null);
+            setSelectedEdgeId(null);
+            return;
+        }
         if (selectedNodeId) {
             deleteNode(selectedNodeId);
             setSelectedEdgeId(null);
@@ -597,7 +611,7 @@ export default function App() {
             removeEdges([selectedEdgeId]);
             setSelectedNodeId(null);
         }
-    }, [deleteNode, removeEdges, selectedEdgeId, selectedNodeId]);
+    }, [deleteNode, removeEdges, removeNodes, selectedEdgeId, selectedNodeId, selectionIds]);
     const handleMoveNode = useCallback((nodeId, x, y) => {
         updateActiveFlow((flow) => ({
             ...flow,
@@ -611,6 +625,7 @@ export default function App() {
         adoptWorkspace({ ...imported, updatedAt: Date.now() }, true);
         setSelectedNodeId(null);
         setSelectedEdgeId(null);
+        setSelectionIds([]);
         setModal(null);
         addToast('success', 'Workspace imported', `${imported.flows.length} flow(s) loaded. Deploy when ready.`);
     }, [addToast, adoptWorkspace, pushHistory]);
@@ -672,6 +687,10 @@ export default function App() {
                     setModal(null);
                     return;
                 }
+                if (selectionIds.length) {
+                    setSelectionIds([]);
+                    return;
+                }
             }
             if (isTextTarget(event.target) || modal)
                 return;
@@ -698,7 +717,7 @@ export default function App() {
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [deleteSelection, deploy, modal, redo, save, selectedEdgeId, selectedNodeId, selectFlow, undo, workspace]);
+    }, [deleteSelection, deploy, modal, redo, save, selectedEdgeId, selectedNodeId, selectFlow, undo, workspace, selectionIds]);
     const openNodeModal = (nodeId) => {
         setSelectedNodeId(nodeId);
         setSelectedEdgeId(null);
@@ -746,9 +765,10 @@ export default function App() {
         <Palette definitions={catalog?.nodes ?? []} onAdd={addNodeFromPalette} onOpenHelp={() => setModal({ kind: 'help' })} open={paletteOpen}/>
 
         <main className="canvas-column">
-          <Canvas flow={activeFlow} definitions={definitions} statuses={flowStatuses} activeNodes={flowActivity} selectedNodeId={selectedNodeId} selectedEdgeId={selectedEdgeId} deployed={deployed} onMoveNode={handleMoveNode} onBeginNodeDrag={pushHistory} onRemoveNodes={removeNodes} onRemoveEdges={removeEdges} onConnect={connect} onSelectNode={(nodeId) => {
+          <Canvas flow={activeFlow} definitions={definitions} statuses={flowStatuses} activeNodes={flowActivity} selectedNodeId={selectedNodeId} selectedEdgeId={selectedEdgeId} selectionIds={selectionIds} deployed={deployed} onMoveNode={handleMoveNode} onBeginNodeDrag={pushHistory} onRemoveNodes={removeNodes} onRemoveEdges={removeEdges} onConnect={connect} onSelectNode={(nodeId) => {
             setSelectedNodeId(nodeId);
             setSelectedEdgeId(null);
+            setSelectionIds([]);
             if (nodeId) {
                 setRightTab('inspector');
                 setRightOpen(true);
@@ -756,11 +776,12 @@ export default function App() {
         }} onSelectEdge={(edgeId) => {
             setSelectedEdgeId(edgeId);
             setSelectedNodeId(null);
+            setSelectionIds([]);
             if (edgeId) {
                 setRightTab('inspector');
                 setRightOpen(true);
             }
-        }} onOpenNode={openNodeModal} onAddNodeAt={addNodeAt} onTrigger={(nodeId) => void triggerNode(nodeId)}/>
+        }} onSelectionChange={setSelectionIds} onOpenNode={openNodeModal} onAddNodeAt={addNodeAt} onTrigger={(nodeId) => void triggerNode(nodeId)}/>
         </main>
 
         {rightOpen ? (<RightPanel activeTab={rightTab} onTab={setRightTab} onClose={() => setRightOpen(false)} debugCount={debugCount} errorCount={errorCount}>
