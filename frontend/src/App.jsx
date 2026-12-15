@@ -703,7 +703,7 @@ export default function App() {
                 return;
             }
             if (event.key === 'Delete' || event.key === 'Backspace') {
-                if (selectedNodeId || selectedEdgeId) {
+                if (selectionIds.length || selectedNodeId || selectedEdgeId) {
                     event.preventDefault();
                     deleteSelection();
                 }

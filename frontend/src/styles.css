@@ -1586,27 +1586,35 @@ pre {
 }
 
 .react-flow__handle.flow-handle {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: #fff;
   border: 2px solid #9aa9bd;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
   z-index: 5;
+  cursor: crosshair;
+}
+
+.react-flow__handle.flow-handle::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
 }
 
 .react-flow__handle.flow-handle:hover {
   border-color: var(--accent, #6366f1);
-  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.13);
+  box-shadow: 0 0 0 5px rgba(99, 102, 241, 0.16);
   transform: scale(1.08);
 }
 
 .flow-handle-in {
-  left: -6px;
+  left: -7px;
 }
 
 .flow-handle-out {
-  right: -6px;
+  right: -7px;
 }
 
 .react-flow__node.selected .flow-handle {
@@ -1617,7 +1625,7 @@ pre {
   position: absolute;
   right: 9px;
   transform: translateY(-50%);
-  font-size: 7px;
+  font-size: 8px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;

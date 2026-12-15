@@ -1,5 +1,69 @@
 # 架构说明
 
+## 项目分析
+
+FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：
+
+- React 负责流程画布、节点配置和实时状态展示。
+- Java 与 Spring Boot 负责工作区持久化、流程部署、消息调度和外部协议。
+- Rhino 在 JVM 内执行 JavaScript Function 节点及 JavaScript 插件。
+- SQLite 保存工作区、Flow、节点和连线。
+- WebSocket 将运行状态、节点状态、调试消息和错误推送到编辑器。
+
+项目包含 `frontend` 和 `backend` 两个模块，生产构建完成后由 Spring Boot 提供前端静态资源和后端接口。
+
+### 后端入口
+
+`FlowEngineApplication` 位于：
+
+```text
+backend/src/main/java/dev/flowengine/FlowEngineApplication.java
+```
+
+该入口使用 `@SpringBootApplication` 启动应用，并通过 `SpringApplication.run(...)` 初始化 Spring 容器、REST 接口、WebSocket 和运行时组件。后端默认监听 `8080`，Java 目标版本为 21。
+
+应用启动后会：
+
+1. 扫描并注册 Spring 组件。
+2. 初始化 SQLite 工作区存储。
+3. 加载内置节点、Java 插件和 JavaScript 插件。
+4. 根据配置决定是否自动部署当前工作区。
+5. 启动 HTTP、WebSocket 和 MQTT 服务。
+
+### 核心调用链
+
+```text
+React 工作区编辑
+  -> /api/workspace/deploy
+  -> WorkspaceController
+  -> FlowRuntime.deploy()
+  -> NodeRegistry 查找节点类型
+  -> Deployment / FlowPlan
+  -> WorkspaceStore.save()
+  -> RuntimeEventPublisher
+  -> /ws/events
+```
+
+```text
+Inject / HTTP In / MQTT In
+  -> FlowRuntime
+  -> NodeModule.execute()
+  -> NodeExecutionContext.send()
+  -> 根据“源节点 ID + 输出端口”查找 FlowEdge
+  -> 目标节点异步执行
+```
+
+### 核心服务
+
+| 服务 | 职责 |
+| --- | --- |
+| `FlowRuntime` | 流程部署、消息分发、定时任务、HTTP 和运行状态 |
+| `NodeRegistry` | 聚合内置节点、Java 插件和 JavaScript 插件 |
+| `WorkspaceStore` | 规范化工作区并通过 SQLite 事务持久化 |
+| `MqttService` | 管理 MQTT 连接、订阅和发布 |
+| `RuntimeEventPublisher` | 保存并广播调试、日志、状态和运行事件 |
+| `JavaScriptEngine` | 在受限 Rhino 环境中执行 Function 和插件脚本 |
+
 ## 总览
 
 ```text
