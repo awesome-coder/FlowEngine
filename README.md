@@ -13,6 +13,9 @@ FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：React 负�
 - **完整运行时**：部署快照、异步消息分发、连线多路复用、防止环路、延时调度、节点状态与 Debug 实时推送。
 - **JavaScript Function 节点**：`msg`、`node.send/status/warn/error`、`context/flow/global`、`env`，有指令数上限与 Java 类访问隔离。
 - **逻辑计算节点 Calculate**：多个输入可分别设置系数，并按端口顺序配置 `+ − × ÷` 运算符，结果写入 `payload`。
+- **Logic 节点**：支持最多 8 个布尔输入，可为每个输入选择 AND、OR 或 XOR，按端口顺序组合逻辑（AND 优先于 XOR，XOR 优先于 OR），结果写入 `payload`。
+- **Compare 节点**：比较两个输入端口上指定的消息属性，支持大于、大于等于、小于、小于等于、等于和不等于，布尔结果写入 `payload`。
+- **Compare 节点**：将指定消息属性与配置值进行比较，支持大于、大于等于、小于、小于等于、等于和不等于，比较结果以布尔值写入 `payload`。
 - **HTTP 工作流**：`HTTP In` / `HTTP Response` / `HTTP Request`，支持 JSON、表单、query、`:path` 参数和跨域调用。
 - **MQTT 节点**：`MQTT In` / `MQTT Out`，支持 tcp/ssl/ws/wss、QoS 0/1/2、retain、认证、JSON 自动解析和自动重连。
 - **SQLite 持久化**：工作区、Flow、节点与连线规范化写入 SQLite，保存事务化，旧版 `workspace.json` 自动迁移。

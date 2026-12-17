@@ -1091,6 +1091,28 @@
   background: var(--surface-2);
 }
 
+.logic-row {
+  display: grid;
+  grid-template-columns: 24px 62px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.logic-row .ant-tag {
+  width: 20px;
+  margin: 0;
+  justify-content: center;
+}
+
+.logic-operator {
+  width: 70px;
+  flex: none;
+}
+
 .calc-row .ant-tag {
   width: 20px;
   margin: 0;

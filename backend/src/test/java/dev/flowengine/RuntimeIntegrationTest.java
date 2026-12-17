@@ -513,6 +513,148 @@ class RuntimeIntegrationTest {
     }
 
     @Test
+    void logicNodeHonorsAndOrPrecedence() throws Exception {
+        Map<String, Object> logicConfig = new LinkedHashMap<>();
+        logicConfig.put("inputs", List.of(
+                Map.of("operator", "AND"),
+                Map.of("operator", "OR"),
+                Map.of("operator", "AND")
+        ));
+        logicConfig.put("combineTimeout", 3000);
+        FlowNode logic = new FlowNode("boolean-logic", "logic", "Logic", 300, 0, logicConfig);
+        logic.setInputCount(3);
+
+        Workspace.Flow flow = new Workspace.Flow();
+        flow.setId("flow-boolean-logic");
+        flow.setName("Logic");
+        flow.setNodes(List.of(
+                injectBooleanNode("logic-a", "A", true),
+                injectBooleanNode("logic-b", "B", false),
+                injectBooleanNode("logic-c", "C", true),
+                logic,
+                new FlowNode("boolean-logic-debug", "debug", "Logic Debug", 600, 0,
+                        Map.of("property", "payload"))
+        ));
+        flow.setEdges(List.of(
+                new FlowEdge("logic-e1", "logic-a", "boolean-logic", 0, 0),
+                new FlowEdge("logic-e2", "logic-b", "boolean-logic", 0, 1),
+                new FlowEdge("logic-e3", "logic-c", "boolean-logic", 0, 2),
+                new FlowEdge("logic-e4", "boolean-logic", "boolean-logic-debug", 0, 0)
+        ));
+
+        runtime.deploy(workspaceWith(flow));
+        assertTrue(runtime.trigger("flow-boolean-logic", "logic-a"));
+        assertTrue(runtime.trigger("flow-boolean-logic", "logic-b"));
+        assertTrue(runtime.trigger("flow-boolean-logic", "logic-c"));
+        awaitDebug("boolean-logic-debug");
+        Map<String, Object> event = runtime.events().recentDebug(20).stream()
+                .filter(item -> "boolean-logic-debug".equals(item.get("nodeId")))
+                .findFirst()
+                .orElseThrow();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> data = (Map<String, Object>) event.get("data");
+        assertEquals(true, data.get("value"));
+    }
+
+    @Test
+    void logicNodeEvaluatesXorAcrossInputs() throws Exception {
+        Map<String, Object> logicConfig = new LinkedHashMap<>();
+        logicConfig.put("inputs", List.of(
+                Map.of("operator", "AND"),
+                Map.of("operator", "XOR"),
+                Map.of("operator", "XOR")
+        ));
+        logicConfig.put("combineTimeout", 3000);
+        FlowNode logic = new FlowNode("boolean-false", "logic", "Logic", 300, 0, logicConfig);
+        logic.setInputCount(3);
+
+        Workspace.Flow flow = new Workspace.Flow();
+        flow.setId("flow-boolean-false");
+        flow.setName("Logic XOR");
+        flow.setNodes(List.of(
+                injectBooleanNode("false-a", "A", false),
+                injectBooleanNode("false-b", "B", true),
+                injectBooleanNode("false-c", "C", true),
+                logic,
+                new FlowNode("boolean-false-debug", "debug", "Logic Debug", 600, 0,
+                        Map.of("property", "payload"))
+        ));
+        flow.setEdges(List.of(
+                new FlowEdge("false-e1", "false-a", "boolean-false", 0, 0),
+                new FlowEdge("false-e2", "false-b", "boolean-false", 0, 1),
+                new FlowEdge("false-e3", "false-c", "boolean-false", 0, 2),
+                new FlowEdge("false-e4", "boolean-false", "boolean-false-debug", 0, 0)
+        ));
+
+        runtime.deploy(workspaceWith(flow));
+        assertTrue(runtime.trigger("flow-boolean-false", "false-a"));
+        assertTrue(runtime.trigger("flow-boolean-false", "false-b"));
+        assertTrue(runtime.trigger("flow-boolean-false", "false-c"));
+        awaitDebug("boolean-false-debug");
+        Map<String, Object> event = runtime.events().recentDebug(20).stream()
+                .filter(item -> "boolean-false-debug".equals(item.get("nodeId")))
+                .findFirst()
+                .orElseThrow();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> data = (Map<String, Object>) event.get("data");
+        assertEquals(false, data.get("value"));
+    }
+
+    @Test
+    void compareNodeSupportsAllSixOperatorsAndOutputsBoolean() throws Exception {
+        Map<String, Boolean> expected = Map.of(
+                "gt", false,
+                "gte", false,
+                "lt", true,
+                "lte", true,
+                "eq", false,
+                "neq", true
+        );
+        int index = 0;
+        for (Map.Entry<String, Boolean> entry : expected.entrySet()) {
+            String operator = entry.getKey();
+            String leftInjectId = "compare-left-" + index;
+            String rightInjectId = "compare-right-" + index;
+            String compareId = "compare-node-" + index;
+            String debugId = "compare-debug-" + index;
+            Map<String, Object> compareConfig = new LinkedHashMap<>();
+            compareConfig.put("property", "payload");
+            compareConfig.put("operator", operator);
+            compareConfig.put("combineTimeout", 3000);
+            Map<String, Object> debugConfig = new LinkedHashMap<>();
+            debugConfig.put("property", "payload");
+
+            Workspace.Flow flow = new Workspace.Flow();
+            flow.setId("flow-compare-" + index);
+            flow.setName("Compare " + operator);
+            flow.setNodes(List.of(
+                    injectNumberNode(leftInjectId, "Compare Left", "6"),
+                    injectNumberNode(rightInjectId, "Compare Right", "8"),
+                    new FlowNode(compareId, "compare", "Compare", 300, 0, compareConfig),
+                    new FlowNode(debugId, "debug", "Compare Debug", 600, 0, debugConfig)
+            ));
+            flow.setEdges(List.of(
+                    new FlowEdge("compare-edge-left-" + index, leftInjectId, compareId, 0, 0),
+                    new FlowEdge("compare-edge-right-" + index, rightInjectId, compareId, 0, 1),
+                    new FlowEdge("compare-edge-out-" + index, compareId, debugId, 0, 0)
+            ));
+
+            runtime.deploy(workspaceWith(flow));
+            assertTrue(runtime.trigger(flow.getId(), leftInjectId));
+            assertTrue(runtime.trigger(flow.getId(), rightInjectId));
+            awaitDebug(debugId);
+            Map<String, Object> event = runtime.events().recentDebug(20).stream()
+                    .filter(item -> debugId.equals(item.get("nodeId")))
+                    .findFirst()
+                    .orElseThrow();
+            @SuppressWarnings("unchecked")
+            Map<String, Object> data = (Map<String, Object>) event.get("data");
+            assertEquals(entry.getValue(), data.get("value"), operator);
+            index++;
+        }
+    }
+
+    @Test
     void invalidPortOverrideFailsDeployment() {
         Map<String, Object> functionConfig = new LinkedHashMap<>();
         functionConfig.put("code", "return msg;");
@@ -576,6 +718,20 @@ class RuntimeIntegrationTest {
     private FlowNode injectNode(String id, String name, String payload) {
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("payloadType", "string");
+        config.put("payload", payload);
+        return new FlowNode(id, "inject", name, 0, 0, config);
+    }
+
+    private FlowNode injectBooleanNode(String id, String name, boolean payload) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("payloadType", "boolean");
+        config.put("payload", payload);
+        return new FlowNode(id, "inject", name, 0, 0, config);
+    }
+
+    private FlowNode injectNumberNode(String id, String name, String payload) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("payloadType", "number");
         config.put("payload", payload);
         return new FlowNode(id, "inject", name, 0, 0, config);
     }

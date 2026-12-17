@@ -53,6 +53,8 @@ export default function App() {
         const map = {};
         for (const definition of catalog?.nodes ?? [])
             map[definition.type] = definition;
+        if (map.logic)
+            map.booleanLogic = map.logic;
         return map;
     }, [catalog]);
     const activeFlow = useMemo(() => {
@@ -467,7 +469,7 @@ export default function App() {
         if (sourcePort < 0 || sourcePort >= effectiveOutputs(sourceNode, sourceDefinition))
             return;
         const inputCount = effectiveInputs(targetNode, targetDefinition);
-        const combinesInputs = targetNode.type === 'calculate'
+        const combinesInputs = ['calculate', 'logic', 'booleanLogic', 'compare'].includes(targetNode.type)
             || (targetNode.type === 'function'
                 && ['auto', 'combine'].includes(targetNode.config?.inputMode ?? 'auto'));
         if (combinesInputs) {

@@ -28,6 +28,8 @@ export function maxOutputs(definition) {
 export function effectiveInputs(node, definition) {
     if (!definition)
         return 1;
+    if (node.type === 'compare')
+        return 2;
     const max = maxInputs(definition);
     const count = node.inputCount ?? definition.inputs;
     return Math.max(0, Math.min(count, max));
@@ -84,6 +86,26 @@ export function summarizeNode(node, definition) {
             return string('property') ? `msg.${string('property')}` : 'Whole message';
         case 'switch':
             return `${string('property', 'payload')} ${string('operator', 'eq')} ${string('value')}`;
+        case 'compare': {
+            const operator = {
+                gt: '>',
+                gte: '≥',
+                lt: '<',
+                lte: '≤',
+                eq: '=',
+                neq: '≠',
+            }[string('operator', 'gt')] ?? string('operator');
+            return `input 1: msg.${string('property', 'payload')} ${operator} input 2: msg.${string('property', 'payload')}`;
+        }
+        case 'logic':
+        case 'booleanLogic': {
+            const inputs = Array.isArray(config.inputs) ? config.inputs : [];
+            return inputs.map((input, index) => {
+                const operand = String.fromCharCode(97 + index);
+                const operator = ['OR', 'XOR'].includes(input?.operator) ? input.operator : 'AND';
+                return index === 0 ? operand : `${operator} ${operand}`;
+            }).join(' ') || 'Boolean logic';
+        }
         case 'change':
             return `${string('action', 'set')} msg.${string('property', 'payload')}`;
         case 'template':

@@ -113,7 +113,9 @@ public class NodeRegistry {
     }
 
     public NodeModule find(String type) {
-        return type == null ? null : modules.get(type);
+        if (type == null) return null;
+        NodeModule module = modules.get(type);
+        return module == null && "booleanLogic".equals(type) ? modules.get("logic") : module;
     }
 
     public NodeModule require(String type) {

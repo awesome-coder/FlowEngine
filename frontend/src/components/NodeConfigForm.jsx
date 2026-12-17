@@ -5,6 +5,7 @@ import { api } from '../api';
 import { cn } from '../utils';
 import { CronScheduleEditor } from './CronScheduleEditor';
 import { CalculateInputsEditor } from './CalculateInputsEditor';
+import { LogicInputsEditor } from './LogicInputsEditor';
 
 function fieldVisible(node, field) {
     const config = node.config ?? {};
@@ -48,7 +49,7 @@ export function NodeConfigForm({ node, definition, onChange, layout = 'inspector
       </div>);
     }
     return (<div className={cn('node-form', `node-form-${layout}`)}>
-      {fields.map((field) => (field.name === 'inputs' && node.type === 'calculate' ? (<CalculateInputsEditor key={`${node.id}:inputs`} node={node} definition={definition} onChange={onChange}/>) : (<FieldControl key={`${node.id}:${field.name}`} field={field} value={node.config?.[field.name] ?? field.defaultValue} onChange={(value) => onChange(field.name, value)} layout={layout} onExpandCode={onExpandCode}/>)))}
+      {fields.map((field) => (field.name === 'inputs' && node.type === 'calculate' ? (<CalculateInputsEditor key={`${node.id}:inputs`} node={node} definition={definition} onChange={onChange}/>) : field.name === 'inputs' && ['logic', 'booleanLogic'].includes(node.type) ? (<LogicInputsEditor key={`${node.id}:inputs`} node={node} definition={definition} onChange={onChange}/>) : (<FieldControl key={`${node.id}:${field.name}`} field={field} value={node.config?.[field.name] ?? field.defaultValue} onChange={(value) => onChange(field.name, value)} layout={layout} onExpandCode={onExpandCode}/>)))}
     </div>);
 }
 
