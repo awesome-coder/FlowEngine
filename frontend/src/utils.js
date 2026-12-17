@@ -62,6 +62,12 @@ export function summarizeNode(node, definition) {
             const repeat = Number(config.repeat ?? 0);
             return repeat > 0 ? `${prefix} · every ${repeat}s` : prefix || 'Empty payload';
         }
+        case 'staticValue': {
+            const type = string('payloadType', 'string');
+            const payload = string('payload');
+            const prefix = type === 'string' ? `“${truncate(payload, 34)}”` : truncate(payload, 40);
+            return prefix || 'Empty static value';
+        }
         case 'httpIn':
             return `${string('method', 'GET')} ${string('path', '/hello')}`;
         case 'httpResponse':

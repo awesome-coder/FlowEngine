@@ -1,12 +1,10 @@
 package dev.flowengine.nodes;
 
 import dev.flowengine.model.FieldDefinition;
-import dev.flowengine.model.FieldDefinition.FieldOption;
 import dev.flowengine.model.FlowNode;
 import dev.flowengine.model.NodeDefinition;
 import dev.flowengine.runtime.NodeExecutionContext;
 import dev.flowengine.runtime.NodeModule;
-import dev.flowengine.util.MathExpression;
 import dev.flowengine.util.NodeConfig;
 import dev.flowengine.util.PropertyPath;
 import org.springframework.stereotype.Component;
@@ -20,8 +18,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Combines values from multiple input ports with a fixed arithmetic operation
- * or a user-provided expression such as {@code (a + b) * c}.
+ * Combines values from multiple input ports with per-input coefficients and
+ * {@code + - × ÷} operators. Inputs are chained in port order.
  */
 @Component
 public class CalculateNode implements NodeModule {
@@ -32,33 +30,21 @@ public class CalculateNode implements NodeModule {
             .color("#2563EB")
             .icon("calculator")
             .badge("MATH")
-            .description("Calculate a result from multiple numeric inputs using + − × ÷ or a custom expression.")
+            .description("Combine numeric values from incoming messages with + − × ÷.")
             .inputs(2)
             .outputs(1)
             .maxInputs(8)
             .maxOutputs(1)
-            .keywords("logic", "math", "calculate", "add", "subtract", "multiply", "divide", "formula", "expression")
+            .keywords("logic", "math", "calculate", "add", "subtract", "multiply", "divide", "operator")
             .fields(
-                    FieldDefinition.select("operation", "Operation", "expression",
-                            FieldOption.of("expression", "Custom expression"),
-                            FieldOption.of("add", "Add all inputs"),
-                            FieldOption.of("subtract", "Subtract (first − others)"),
-                            FieldOption.of("multiply", "Multiply all inputs"),
-                            FieldOption.of("divide", "Divide (first ÷ others)")),
-                    FieldDefinition.builder("expression", "Expression", "text")
-                            .defaultValue("a + b")
-                            .placeholder("(a + b) * c")
-                            .help("Variables a, b, c... or input1, input2... match input ports in order. Supports + - * / % and parentheses.")
-                            .build(),
                     FieldDefinition.builder("property", "Input property", "text")
                             .defaultValue("payload")
-                            .placeholder("payload")
-                            .help("Dot path to the value in each incoming message. Values must be numeric.")
+                            .placeholder("payload or data.value")
+                            .help("Dot path read from each input message. Values must be numeric.")
                             .build(),
-                    FieldDefinition.builder("resultProperty", "Result property", "text")
-                            .defaultValue("payload")
-                            .placeholder("payload")
-                            .help("Dot path where the calculated result is written.")
+                    FieldDefinition.builder("inputs", "Inputs", "json")
+                            .defaultValue(List.of())
+                            .help("Choose the coefficient and operator applied to each incoming input.")
                             .build(),
                     FieldDefinition.builder("decimals", "Decimal places", "number")
                             .defaultValue(2)
@@ -99,13 +85,13 @@ public class CalculateNode implements NodeModule {
 
         synchronized (buffer) {
             int port = Math.max(0, Math.min(ctx.inputPort(), inputCount - 1));
-            if (buffer.slots[port] == null) buffer.filled++;
             buffer.slots[port] = ctx.copyMessage(msg);
-            if (buffer.filled == inputCount) {
+            int received = received(buffer);
+            if (received == inputCount) {
                 inputs = snapshot(buffer);
                 buffer.reset();
             } else {
-                ctx.status("blue", "waiting " + buffer.filled + "/" + inputCount);
+                ctx.status("blue", "waiting " + received + "/" + inputCount);
                 if (!buffer.timerScheduled) {
                     buffer.timerScheduled = true;
                     scheduledGeneration = buffer.generation;
@@ -117,7 +103,7 @@ public class CalculateNode implements NodeModule {
         if (scheduleTimeout) {
             long timeout = Math.max(100, NodeConfig.longValue(node, "combineTimeout", 5000));
             long generation = scheduledGeneration;
-            ctx.schedule(timeout, () -> timeout(ctx, node, inputCount, generation));
+            ctx.schedule(timeout, () -> timeout(ctx, inputCount, generation));
         }
         if (inputs != null) {
             compute(ctx, node, inputs);
@@ -125,51 +111,59 @@ public class CalculateNode implements NodeModule {
     }
 
     private void compute(NodeExecutionContext ctx, FlowNode node, List<Map<String, Object>> inputs) {
-        String operation = NodeConfig.string(node, "operation", "expression");
-        String expression = NodeConfig.string(node, "expression", "a + b");
         String property = NodeConfig.string(node, "property", "payload");
-        String resultProperty = NodeConfig.string(node, "resultProperty", "payload");
         int decimals = Math.max(-1, Math.min(10, NodeConfig.integer(node, "decimals", 2)));
+        List<Map<String, Object>> specs = inputSpecs(node, inputs.size());
 
         List<Double> values = new ArrayList<>(inputs.size());
+        List<Double> coefficients = new ArrayList<>(inputs.size());
         for (int i = 0; i < inputs.size(); i++) {
-            Object raw = PropertyPath.get(inputs.get(i), property);
-            values.add(toNumber(raw, i, property));
+            double value = toNumber(PropertyPath.get(inputs.get(i), property), i, property);
+            double coefficient = number(specs.get(i), "coefficient", 1, i);
+            values.add(value);
+            coefficients.add(coefficient);
         }
 
-        double result = switch (operation) {
-            case "add" -> add(values);
-            case "subtract" -> subtract(values);
-            case "multiply" -> multiply(values);
-            case "divide" -> divide(values);
-            case "expression" -> MathExpression.evaluate(expression, values);
-            default -> throw new IllegalArgumentException("Unknown Calculate operation: " + operation);
-        };
+        double result = values.getFirst() * coefficients.getFirst();
+        List<String> operators = new ArrayList<>();
+        for (int i = 1; i < values.size(); i++) {
+            String operator = normalizeOperator(string(specs.get(i), "operator", "+"));
+            operators.add(operator);
+            result = apply(result, values.get(i) * coefficients.get(i), operator);
+        }
+
         if (!Double.isFinite(result)) {
             throw new IllegalArgumentException("Calculation result is not a finite number");
         }
         Object number = formatNumber(result, decimals);
-        Map<String, Object> output = new LinkedHashMap<>(inputs.getFirst());
-        PropertyPath.set(output, resultProperty, number);
+        Map<String, Object> output = new LinkedHashMap<>();
+        Map<String, Object> firstMessage = inputs.stream()
+                .filter(java.util.Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+        if (firstMessage != null) output.putAll(firstMessage);
+        output.put("payload", number);
+        output.put("result", number);
         output.put("inputs", inputs);
         output.put("values", values);
-        output.put("operation", operation);
-        if ("expression".equals(operation)) output.put("expression", expression);
+        output.put("coefficients", coefficients);
+        output.put("operators", operators);
         ctx.status("green", "= " + number);
         ctx.send(output);
     }
 
-    private void timeout(NodeExecutionContext ctx, FlowNode node, int inputCount, long generation) {
+    private void timeout(NodeExecutionContext ctx, int inputCount, long generation) {
         if (ctx.isCancelled()) return;
         InputBuffer buffer = (InputBuffer) ctx.nodeContext().get(READY_WAIT_KEY);
         if (buffer == null) return;
-        int filled = 0;
+        int received = 0;
         synchronized (buffer) {
-            if (buffer.generation != generation || buffer.filled == 0) return;
-            filled = buffer.filled;
+            if (buffer.generation != generation) return;
+            received = received(buffer);
+            if (received == 0) return;
             buffer.reset();
         }
-        ctx.error("Timed out waiting for all inputs (" + filled + "/" + inputCount + ")");
+        ctx.error("Timed out waiting for all inputs (" + received + "/" + inputCount + ")");
     }
 
     private InputBuffer buffer(NodeExecutionContext ctx, int inputCount) {
@@ -179,8 +173,32 @@ public class CalculateNode implements NodeModule {
                         : new InputBuffer(inputCount));
     }
 
+    private int received(InputBuffer buffer) {
+        int count = 0;
+        for (Map<String, Object> slot : buffer.slots) if (slot != null) count++;
+        return count;
+    }
+
     private List<Map<String, Object>> snapshot(InputBuffer buffer) {
         return new ArrayList<>(Arrays.asList(buffer.slots));
+    }
+
+    private List<Map<String, Object>> inputSpecs(FlowNode node, int inputCount) {
+        List<Map<String, Object>> specs = new ArrayList<>();
+        Object raw = node.getConfig().get("inputs");
+        if (raw instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> map) {
+                    Map<String, Object> spec = new LinkedHashMap<>();
+                    map.forEach((key, value) -> spec.put(String.valueOf(key), value));
+                    specs.add(spec);
+                }
+            }
+        }
+        while (specs.size() < inputCount) {
+            specs.add(Map.of());
+        }
+        return specs.subList(0, inputCount);
     }
 
     private double toNumber(Object value, int index, String property) {
@@ -196,32 +214,45 @@ public class CalculateNode implements NodeModule {
                 "Input " + (index + 1) + " (" + property + ") is not numeric: " + value);
     }
 
-    private double add(List<Double> values) {
-        double result = 0;
-        for (double value : values) result += value;
-        return result;
+    private String normalizeOperator(String operator) {
+        return switch (operator == null ? "+" : operator.trim()) {
+            case "-", "−" -> "-";
+            case "*", "×" -> "*";
+            case "/", "÷" -> "/";
+            default -> "+";
+        };
     }
 
-    private double subtract(List<Double> values) {
-        double result = values.getFirst();
-        for (int i = 1; i < values.size(); i++) result -= values.get(i);
-        return result;
+    private double apply(double left, double right, String operator) {
+        return switch (operator) {
+            case "+" -> left + right;
+            case "-" -> left - right;
+            case "*" -> left * right;
+            case "/" -> {
+                if (right == 0.0) throw new IllegalArgumentException("Division by zero");
+                yield left / right;
+            }
+            default -> throw new IllegalArgumentException("Unknown operator: " + operator);
+        };
     }
 
-    private double multiply(List<Double> values) {
-        double result = 1;
-        for (double value : values) result *= value;
-        return result;
+    private String string(Map<String, Object> spec, String key, String fallback) {
+        Object value = spec.get(key);
+        return value == null ? fallback : String.valueOf(value);
     }
 
-    private double divide(List<Double> values) {
-        double result = values.getFirst();
-        for (int i = 1; i < values.size(); i++) {
-            double divisor = values.get(i);
-            if (divisor == 0.0) throw new IllegalArgumentException("Division by zero");
-            result /= divisor;
+    private double number(Map<String, Object> spec, String key, double fallback, int index) {
+        Object value = spec.get(key);
+        if (value == null) return fallback;
+        if (value instanceof Number number) return number.doubleValue();
+        if (value instanceof String text) {
+            try {
+                return Double.parseDouble(text.trim());
+            } catch (NumberFormatException ignored) {
+                // Report malformed coefficients with the input index below.
+            }
         }
-        return result;
+        throw new IllegalArgumentException("Input " + (index + 1) + " coefficient is not numeric: " + value);
     }
 
     private Object formatNumber(double value, int decimals) {
@@ -239,7 +270,6 @@ public class CalculateNode implements NodeModule {
 
     private static final class InputBuffer {
         private final Map<String, Object>[] slots;
-        private int filled;
         private boolean timerScheduled;
         private long generation;
 
@@ -250,7 +280,6 @@ public class CalculateNode implements NodeModule {
 
         private void reset() {
             Arrays.fill(slots, null);
-            filled = 0;
             timerScheduled = false;
             generation++;
         }

@@ -111,7 +111,7 @@ Inject / HTTP In / MQTT In
 | `plugins` | JavaScript 文件插件、Java JAR ServiceLoader |
 | `runtime` | 部署快照、消息分发、HTTP exchange、MQTT 调度、上下文、定时器 |
 | `service` | 节点注册表、SQLite 工作区存储 |
-| `util` | 属性路径、模板渲染、配置读取、Cron 解析、MathExpression |
+| `util` | 属性路径、模板渲染、配置读取、Cron 解析 |
 
 ## 部署生命周期
 
@@ -166,7 +166,7 @@ RuntimeContext.executeNode
 - 前端 `PortConfigurator` 提供步进器和数字输入，修改时自动删除超出范围的边；画布按 effective count 渲染输入/输出 Handle。
 - 多输入节点会把来自任意输入端口的上游消息都执行同一个节点；多输出节点只有实际调用 `ctx.send(msg, index)` 的输出才会发出消息。
 - Function 节点在 effective input count > 1 且 mode 为 `auto/combine` 时，按输入端口积累消息；集齐后以端口索引顺序生成 `msg.inputs`、`msg.payload`、`msg.topics` 数组，只执行一次脚本。未集齐时在 `combineTimeout` 后以 null 槽位和 `msg.incomplete=true` 执行。输入端口通过 `FlowMessage.inputPort` 传递。
-- Calculate 节点同样按输入端口积累数值；配置的每个输入端口都到达后，用固定 `+ − × ÷` 运算或 `MathExpression` 安全算术解析器（支持 `a/b/c...`、`input1/input2...` 变量、括号、运算符）计算结果。等待超时会写入 Debug 错误，不会使用缺失输入继续计算。
+- Calculate 节点同样按输入端口积累数值；配置的每个输入端口都到达后，按端口顺序使用每个输入配置的 `+ − × ÷` 运算符串联计算。每个输入可读取消息值或使用配置的常数，结果写入 `payload`。等待超时会写入 Debug 错误，不会使用缺失输入继续计算。
 - 端口数量写入 SQLite 的 `nodes.input_count` / `nodes.output_count`。
 
 ## HTTP In / Response

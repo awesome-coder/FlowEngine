@@ -165,7 +165,7 @@ public class FlowRuntime {
         FlowPlan plan = current.flows.get(flowId);
         if (plan == null) return false;
         FlowNode node = plan.nodes.get(nodeId);
-        if (node == null || node.isDisabled()) return false;
+        if (node == null || node.isDisabled() || !"inject".equals(node.getType())) return false;
         FlowMessage message = new FlowMessage(new LinkedHashMap<>(), null, traceId(), 0, 0);
         dispatch(current, plan, node, message);
         return true;

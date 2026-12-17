@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Input, Space, Tabs, Tooltip } from 'antd';
-import { DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 
-export function FlowTabs({ flows, activeFlowId, dirty, onSelect, onAdd, onRename, onImport, onExport }) {
+export function FlowTabs({ flows, activeFlowId, dirty, onSelect, onAdd, onRename, onDelete, onImport, onExport }) {
     const [editingId, setEditingId] = useState(null);
     const [draft, setDraft] = useState('');
     const inputRef = useRef(null);
@@ -45,6 +45,21 @@ export function FlowTabs({ flows, activeFlowId, dirty, onSelect, onAdd, onRename
               </Tooltip>) : null}
             <span className="flow-tab-count">{flow.nodes.length}</span>
             {index < 9 ? <span className="flow-tab-shortcut">{index + 1}</span> : null}
+            <Tooltip title={flows.length <= 1 ? 'At least one flow must remain' : `Delete ${flow.name}`}>
+              <Button
+                type="text"
+                size="small"
+                className="flow-tab-delete"
+                icon={<DeleteOutlined/>}
+                aria-label={`Delete ${flow.name}`}
+                disabled={flows.length <= 1}
+                onClick={(event) => {
+                    event.stopPropagation();
+                    onDelete(flow.id);
+                }}
+                onDoubleClick={(event) => event.stopPropagation()}
+              />
+            </Tooltip>
           </span>),
     }));
     return (<div className="flow-tabs-bar">

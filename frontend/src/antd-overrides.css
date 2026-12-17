@@ -226,6 +226,19 @@
   line-height: 12px;
 }
 
+.flow-tab-label .flow-tab-delete {
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0;
+  color: #94a3b8;
+}
+
+.flow-tab-label .flow-tab-delete:not(:disabled):hover {
+  color: #ef4444;
+  background: #fee2e2;
+}
+
 .flow-tabs-actions .ant-btn {
   height: 29px;
   font-size: 10.5px;
@@ -1034,4 +1047,107 @@
   color: #818cf8;
   font-size: 13px;
   margin-inline-end: 0;
+}
+/* Calculate node input/operator editor */
+.calc-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.calc-inputs-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.calc-inputs-head > span:first-child {
+  color: #334155;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.calc-inputs-head .ant-typography {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.calc-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.calc-row {
+  display: grid;
+  grid-template-columns: 24px 62px 68px 12px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.calc-row .ant-tag {
+  width: 20px;
+  margin: 0;
+  justify-content: center;
+}
+
+.calc-op {
+  text-align: center;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.calc-operator {
+  width: 62px;
+  flex: none;
+}
+
+.calc-coefficient {
+  width: 68px;
+}
+
+.calc-times {
+  color: var(--muted-2);
+  font-size: 10px;
+  text-align: center;
+}
+
+.calc-message-hint {
+  color: var(--muted-2);
+  font-size: 10px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calc-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+
+.calc-preview .ant-typography {
+  color: var(--muted-2);
+  font-size: 10px;
+  flex: none;
+}
+
+.calc-preview code {
+  color: var(--brand);
+  font-size: 10.5px;
+  word-break: break-word;
+}
+.inspector .calc-operator.ant-select {
+  width: 62px;
+  flex: 0 0 62px;
 }

@@ -19,6 +19,7 @@ import { HelpModal } from './components/HelpModal';
 import { ImportExportModal } from './components/ImportExportModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 const MAX_DEBUG_EVENTS = 250;
+
 export default function App() {
     const { screenToFlowPosition } = useReactFlow();
     const [workspace, setWorkspace] = useState(null);
@@ -454,7 +455,7 @@ export default function App() {
         if (!connection.source || !connection.target || connection.source === connection.target)
             return;
         const sourcePort = Number(connection.sourceHandle?.replace('out-', '') ?? 0);
-        const targetPort = Number(connection.targetHandle?.replace('in-', '') ?? 0);
+        let targetPort = Number(connection.targetHandle?.replace('in-', '') ?? 0);
         if (Number.isNaN(sourcePort) || Number.isNaN(targetPort))
             return;
         const sourceNode = activeFlow?.nodes.find((node) => node.id === connection.source);
@@ -465,7 +466,28 @@ export default function App() {
             return;
         if (sourcePort < 0 || sourcePort >= effectiveOutputs(sourceNode, sourceDefinition))
             return;
-        if (targetPort < 0 || targetPort >= effectiveInputs(targetNode, targetDefinition))
+        const inputCount = effectiveInputs(targetNode, targetDefinition);
+        const combinesInputs = targetNode.type === 'calculate'
+            || (targetNode.type === 'function'
+                && ['auto', 'combine'].includes(targetNode.config?.inputMode ?? 'auto'));
+        if (combinesInputs) {
+            const usedPorts = new Set(activeFlow.edges
+                .filter((edge) => edge.target === targetNode.id)
+                .map((edge) => edge.targetPort));
+            if (activeFlow.edges.some((edge) => edge.source === connection.source
+                && edge.target === connection.target
+                && edge.sourcePort === sourcePort
+                && edge.targetPort === targetPort))
+                return;
+            if (usedPorts.has(targetPort)) {
+                const availablePort = Array.from({ length: inputCount }, (_, index) => index)
+                    .find((port) => !usedPorts.has(port));
+                if (availablePort === undefined)
+                    return;
+                targetPort = availablePort;
+            }
+        }
+        if (targetPort < 0 || targetPort >= inputCount)
             return;
         updateActiveFlow((flow) => {
             const exists = flow.edges.some((edge) => edge.source === connection.source &&
@@ -474,7 +496,7 @@ export default function App() {
                 edge.targetPort === targetPort);
             if (exists)
                 return flow;
-            return {
+            const nextFlow = {
                 ...flow,
                 edges: [
                     ...flow.edges,
@@ -487,6 +509,7 @@ export default function App() {
                     },
                 ],
             };
+            return nextFlow;
         }, { record: true });
     }, [activeFlow, definitions, updateActiveFlow]);
     const changePorts = useCallback((inputCount, outputCount) => {
@@ -571,31 +594,37 @@ export default function App() {
     const renameWorkspace = useCallback((name) => {
         applyWorkspace((current) => ({ ...current, name, updatedAt: Date.now() }), { record: true });
     }, [applyWorkspace]);
-    const requestDeleteFlow = useCallback(() => {
-        if (!activeFlow || !workspace || workspace.flows.length <= 1)
+    const requestDeleteFlow = useCallback((flowId = activeFlow?.id) => {
+        const current = workspaceRef.current;
+        if (!flowId || !current || current.flows.length <= 1)
+            return;
+        const targetFlow = current.flows.find((flow) => flow.id === flowId);
+        if (!targetFlow)
             return;
         setConfirm({
-            title: `Delete “${activeFlow.name}”?`,
+            title: `Delete “${targetFlow.name}”?`,
             message: 'This removes the flow and all of its nodes and wires from the workspace. This action can be undone with Ctrl+Z.',
             confirmLabel: 'Delete flow',
             tone: 'danger',
             onConfirm: () => {
-                const current = workspaceRef.current;
-                if (!current)
+                const latest = workspaceRef.current;
+                if (!latest || latest.flows.length <= 1 || !latest.flows.some((flow) => flow.id === flowId))
                     return;
-                const remaining = current.flows.filter((flow) => flow.id !== activeFlow.id);
+                const remaining = latest.flows.filter((flow) => flow.id !== flowId);
                 applyWorkspace(() => ({
-                    ...current,
+                    ...latest,
                     flows: remaining,
-                    activeFlowId: remaining[0].id,
+                    activeFlowId: latest.activeFlowId === flowId ? remaining[0].id : latest.activeFlowId,
                     updatedAt: Date.now(),
                 }), { record: true });
-                setSelectedNodeId(null);
-                setSelectedEdgeId(null);
-                setSelectionIds([]);
+                if (latest.activeFlowId === flowId) {
+                    setSelectedNodeId(null);
+                    setSelectedEdgeId(null);
+                    setSelectionIds([]);
+                }
             },
         });
-    }, [activeFlow, applyWorkspace, workspace]);
+    }, [activeFlow?.id, applyWorkspace]);
     const deleteSelection = useCallback(() => {
         if (selectionIds.length) {
             removeNodes(selectionIds);
@@ -759,7 +788,7 @@ export default function App() {
     return (<Layout className="app-shell">
       <Header workspaceName={workspace.name} wsState={wsState} deployed={deployed} dirty={dirty} saving={saving} deploying={deploying} onSave={() => void save()} onDeploy={() => void deploy()} onOpenHelp={() => setModal({ kind: 'help' })} onOpenSettings={openSettings} onTogglePalette={() => setPaletteOpen((value) => !value)} onToggleRight={() => setRightOpen((value) => !value)} paletteOpen={paletteOpen} rightOpen={rightOpen}/>
 
-      <FlowTabs flows={workspace.flows} activeFlowId={activeFlow.id} dirty={dirty} onSelect={selectFlow} onAdd={addFlow} onRename={renameFlowById} onImport={() => setModal({ kind: 'import' })} onExport={() => setModal({ kind: 'export' })}/>
+      <FlowTabs flows={workspace.flows} activeFlowId={activeFlow.id} dirty={dirty} onSelect={selectFlow} onAdd={addFlow} onRename={renameFlowById} onDelete={requestDeleteFlow} onImport={() => setModal({ kind: 'import' })} onExport={() => setModal({ kind: 'export' })}/>
 
       <div className="workspace-body">
         <Palette definitions={catalog?.nodes ?? []} onAdd={addNodeFromPalette} onOpenHelp={() => setModal({ kind: 'help' })} open={paletteOpen}/>

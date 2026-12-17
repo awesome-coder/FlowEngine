@@ -4,6 +4,7 @@ import { CheckCircleOutlined, CheckOutlined, CodeOutlined, ExpandOutlined, Forma
 import { api } from '../api';
 import { cn } from '../utils';
 import { CronScheduleEditor } from './CronScheduleEditor';
+import { CalculateInputsEditor } from './CalculateInputsEditor';
 
 function fieldVisible(node, field) {
     const config = node.config ?? {};
@@ -36,9 +37,6 @@ function fieldVisible(node, field) {
     if (node.type === 'function' && field.name === 'combineTimeout') {
         return String(config.inputMode ?? 'auto') !== 'each';
     }
-    if (node.type === 'calculate' && field.name === 'expression') {
-        return String(config.operation ?? 'expression') === 'expression';
-    }
     return true;
 }
 
@@ -50,7 +48,7 @@ export function NodeConfigForm({ node, definition, onChange, layout = 'inspector
       </div>);
     }
     return (<div className={cn('node-form', `node-form-${layout}`)}>
-      {fields.map((field) => (<FieldControl key={`${node.id}:${field.name}`} field={field} value={node.config?.[field.name] ?? field.defaultValue} onChange={(value) => onChange(field.name, value)} layout={layout} onExpandCode={onExpandCode}/>))}
+      {fields.map((field) => (field.name === 'inputs' && node.type === 'calculate' ? (<CalculateInputsEditor key={`${node.id}:inputs`} node={node} definition={definition} onChange={onChange}/>) : (<FieldControl key={`${node.id}:${field.name}`} field={field} value={node.config?.[field.name] ?? field.defaultValue} onChange={(value) => onChange(field.name, value)} layout={layout} onExpandCode={onExpandCode}/>)))}
     </div>);
 }
 

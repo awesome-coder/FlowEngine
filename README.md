@@ -12,7 +12,7 @@ FlowEngine 是一个类 Node-RED 的可视化流程自动化平台：React 负�
 - **数据驱动配置**：节点表单由后端 `NodeDefinition` 生成，支持文本、数字、开关、下拉、JSON、代码编辑器，插件新增字段无需改前端。
 - **完整运行时**：部署快照、异步消息分发、连线多路复用、防止环路、延时调度、节点状态与 Debug 实时推送。
 - **JavaScript Function 节点**：`msg`、`node.send/status/warn/error`、`context/flow/global`、`env`，有指令数上限与 Java 类访问隔离。
-- **逻辑计算节点 Calculate**：多点输入按 `+ − × ÷` 固定运算或自定义表达式计算，支持小数精度与输入等待超时。
+- **逻辑计算节点 Calculate**：多个输入可分别设置系数，并按端口顺序配置 `+ − × ÷` 运算符，结果写入 `payload`。
 - **HTTP 工作流**：`HTTP In` / `HTTP Response` / `HTTP Request`，支持 JSON、表单、query、`:path` 参数和跨域调用。
 - **MQTT 节点**：`MQTT In` / `MQTT Out`，支持 tcp/ssl/ws/wss、QoS 0/1/2、retain、认证、JSON 自动解析和自动重连。
 - **SQLite 持久化**：工作区、Flow、节点与连线规范化写入 SQLite，保存事务化，旧版 `workspace.json` 自动迁移。
@@ -222,61 +222,38 @@ return msg;
 
 `Calculate` 节点位于 **Logic** 分组，默认有 2 个输入端口（可在 Ports 中配置为最多 8 个），用于对多个上游节点的数值做计算。
 
-支持两种计算方式：
+每个输入端口都必须接收一条上游消息。每个输入都可以设置系数（默认 `1`）；第 2 个及之后的输入还可以选择 `+ − × ÷`，决定它和前面累计结果之间如何计算。若要使用固定数值，可通过 **Static Value** 节点提供输入。
 
-### 固定运算
-
-`Operation` 选择：
-
-- `Add all inputs`：全部输入相加
-- `Subtract (first − others)`：第一个输入依次减去其余输入
-- `Multiply all inputs`：全部输入相乘
-- `Divide (first ÷ others)`：第一个输入依次除以其余输入
-
-### 自定义表达式
-
-`Operation` 选择 `Custom expression`，变量按输入端口顺序对应：
+输入按端口顺序从左到右依次计算，例如：
 
 ```text
-a / input1  = 第 1 个输入
-b / input2  = 第 2 个输入
-c / input3  = 第 3 个输入
-...
+输入 1: 上游发来 2，系数 1
+输入 2: 上游发来 3，系数 2，operator +
+输入 3: 上游发来 4，系数 1，operator +
+
+计算过程：2 + (2 × 3) + 4 = 12
 ```
 
-支持：
-
-```text
-+ - * / %   括号   小数   正负号
-```
-
-示例：
-
-```text
-(a + b) * c
-(a + b) / 2
-a * b - c
-```
-
-三个上游节点分别连接 input 1、input 2、input 3，输入值为 `2`、`3`、`4`，表达式 `(a + b) * c` 的结果为 **20**。
+三个上游节点分别连接 input 1、input 2、input 3 即可。每个输入值先乘以自己的系数，再按端口运算符从左到右计算。最终结果始终写入 `msg.payload`，连接 Debug 节点即可看到。
 
 ### 配置项
 
 - **Input property**：从输入消息读取数值的属性路径，默认 `payload`。
-- **Result property**：计算结果写入消息的属性路径，默认 `payload`。
+- **Inputs**：可视化编辑每个输入的系数和运算符；输入值来自连接到对应端口的消息。
 - **Decimal places**：结果保留小数位，默认 `2`；设为 `-1` 保留完整精度。
 - **Wait timeout (ms)**：等待所有输入端口的最长时间，默认 `5000`。
 
 ### 运行规则
 
-- 节点会等待所有配置的输入端口各收到一条消息后再计算。
+- 节点会等待所有输入端口各收到一条消息后再计算。
 - 同一输入端口在等待期间重复收到消息时，以最后一条为准。
 - 上游节点必须连接到不同的输入端口。
-- 非数字输入、除零、非法表达式或等待超时会在 Debug 面板产生错误。
+- 非数字输入、除零或等待超时会在 Debug 面板产生错误。
 - 输出消息保留第一个输入消息的其他属性，并附带：
   - `msg.values`：按端口顺序解析出的数值数组
+  - `msg.coefficients`：按端口顺序应用的系数数组
   - `msg.inputs`：按端口顺序的原始消息数组
-  - `msg.operation` / `msg.expression`：本次使用的计算方式
+  - `msg.operators`：第 2 个输入起使用的运算符数组
 
 ![Calculate node](docs/calculate.png)
 
