@@ -389,14 +389,14 @@ class RuntimeIntegrationTest {
     }
 
     @Test
-    void calculateNodeChainsPerInputOperators() throws Exception {
+    void calculateNodeUsesStandardOperatorPrecedence() throws Exception {
         Map<String, Object> calculateConfig = new LinkedHashMap<>();
         calculateConfig.put("property", "payload");
         calculateConfig.put("decimals", -1);
         calculateConfig.put("combineTimeout", 3000);
         calculateConfig.put("inputs", List.of(
                 Map.of("operator", "+"),
-                Map.of("operator", "+"),
+                Map.of("operator", "-"),
                 Map.of("operator", "*")
         ));
         FlowNode calculate = new FlowNode("calculate", "calculate", "Calculate", 300, 0, calculateConfig);
@@ -408,9 +408,9 @@ class RuntimeIntegrationTest {
         flow.setId("flow-calculate");
         flow.setName("Calculate");
         flow.setNodes(List.of(
-                injectNode("inject-a", "A", "2"),
-                injectNode("inject-b", "B", "3"),
-                injectNode("inject-c", "C", "4"),
+                injectNode("inject-a", "A", "1"),
+                injectNode("inject-b", "B", "2"),
+                injectNode("inject-c", "C", "3"),
                 calculate,
                 new FlowNode("calculate-debug", "debug", "Calculate Debug", 600, 0, debugConfig)
         ));
@@ -427,7 +427,7 @@ class RuntimeIntegrationTest {
         assertTrue(runtime.trigger("flow-calculate", "inject-c"));
         awaitDebug("calculate-debug", 8000);
         String json = mapper.writeValueAsString(runtime.events().recentDebug(20));
-        assertTrue(json.contains("\"value\":20"), json);
+        assertTrue(json.contains("\"value\":-5"), json);
     }
 
     @Test

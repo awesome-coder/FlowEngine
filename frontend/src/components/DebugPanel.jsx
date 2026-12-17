@@ -71,7 +71,7 @@ function EventCard({ event }) {
     const isLog = event.type === 'log';
     const value = event.data?.value;
     const isStructured = value !== null && typeof value === 'object';
-    const stringValue = typeof value === 'string' ? value : '';
+    const stringValue = typeof value === 'string' ? value : String(value);
     const long = isStructured ? JSON.stringify(value).length > 260 : stringValue.length > 180;
     return (<article className={cn('debug-card', isError && 'debug-card-error', isLog && 'debug-card-log')}>
       <header className="debug-card-head">

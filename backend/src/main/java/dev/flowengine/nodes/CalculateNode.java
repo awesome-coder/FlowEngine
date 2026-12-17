@@ -19,7 +19,7 @@ import java.util.Map;
 
 /**
  * Combines values from multiple input ports with per-input coefficients and
- * {@code + - × ÷} operators. Inputs are chained in port order.
+ * {@code + - × ÷} operators, using standard arithmetic precedence.
  */
 @Component
 public class CalculateNode implements NodeModule {
@@ -30,7 +30,7 @@ public class CalculateNode implements NodeModule {
             .color("#2563EB")
             .icon("calculator")
             .badge("MATH")
-            .description("Combine numeric values from incoming messages with + − × ÷.")
+            .description("Combine numeric inputs with standard arithmetic operator precedence.")
             .inputs(2)
             .outputs(1)
             .maxInputs(8)
@@ -44,7 +44,7 @@ public class CalculateNode implements NodeModule {
                             .build(),
                     FieldDefinition.builder("inputs", "Inputs", "json")
                             .defaultValue(List.of())
-                            .help("Choose the coefficient and operator applied to each incoming input.")
+                            .help("Set each input coefficient and operator. Multiplication and division take precedence over addition and subtraction.")
                             .build(),
                     FieldDefinition.builder("decimals", "Decimal places", "number")
                             .defaultValue(2)
@@ -124,13 +124,31 @@ public class CalculateNode implements NodeModule {
             coefficients.add(coefficient);
         }
 
-        double result = values.getFirst() * coefficients.getFirst();
+        double additiveTotal = 0;
+        double term = values.getFirst() * coefficients.getFirst();
         List<String> operators = new ArrayList<>();
         for (int i = 1; i < values.size(); i++) {
             String operator = normalizeOperator(string(specs.get(i), "operator", "+"));
             operators.add(operator);
-            result = apply(result, values.get(i) * coefficients.get(i), operator);
+            double value = values.get(i) * coefficients.get(i);
+            switch (operator) {
+                case "+" -> {
+                    additiveTotal += term;
+                    term = value;
+                }
+                case "-" -> {
+                    additiveTotal += term;
+                    term = -value;
+                }
+                case "*" -> term *= value;
+                case "/" -> {
+                    if (value == 0.0) throw new IllegalArgumentException("Division by zero");
+                    term /= value;
+                }
+                default -> throw new IllegalArgumentException("Unknown operator: " + operator);
+            }
         }
+        double result = additiveTotal + term;
 
         if (!Double.isFinite(result)) {
             throw new IllegalArgumentException("Calculation result is not a finite number");
@@ -220,19 +238,6 @@ public class CalculateNode implements NodeModule {
             case "*", "×" -> "*";
             case "/", "÷" -> "/";
             default -> "+";
-        };
-    }
-
-    private double apply(double left, double right, String operator) {
-        return switch (operator) {
-            case "+" -> left + right;
-            case "-" -> left - right;
-            case "*" -> left * right;
-            case "/" -> {
-                if (right == 0.0) throw new IllegalArgumentException("Division by zero");
-                yield left / right;
-            }
-            default -> throw new IllegalArgumentException("Unknown operator: " + operator);
         };
     }
 

@@ -49,7 +49,7 @@ export function CalculateInputsEditor({ node, definition, onChange }) {
     return (<div className="calc-inputs">
       <div className="calc-inputs-head">
         <span>Inputs</span>
-        <Text type="secondary">Each input is multiplied by its coefficient before applying its operator.</Text>
+        <Text type="secondary">Coefficients apply per input; × and ÷ take precedence over + and −.</Text>
       </div>
       <div className="calc-rows">
         {rows.map((row, index) => (<div key={index} className="calc-row">
